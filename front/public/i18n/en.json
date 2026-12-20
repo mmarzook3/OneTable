@@ -204,6 +204,8 @@
     "CUSTOMER_VERIFICATION_EXPIRED": "This email verification link has expired. Request a new one."
   },
   "NAV": {
+    "MODE_SIMPLE": "Simple mode",
+    "MODE_ADVANCED": "Advanced mode",
     "HOME": "Home",
     "DASHBOARD": "Dashboard",
     "ORDERS": "Orders",

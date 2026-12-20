@@ -64,6 +64,7 @@ type NavGroupKey = 'operations' | 'planning' | 'catalog' | 'admin';
             </svg>
             <span>{{ 'NAV.HOME' | translate }}</span>
           </a>
+          @if (advanced()) {
           @if (canViewMyShift()) {
             <a routerLink="/my-shift" routerLinkActive="active" class="nav-link" (click)="closeSidebar()">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -82,6 +83,8 @@ type NavGroupKey = 'operations' | 'planning' | 'catalog' | 'admin';
             </svg>
             <span>{{ 'NAV.TALK' | translate }}</span>
           </a>
+          }
+          @if (advanced() || canOpenOrders()) {
           <a routerLink="/staff/orders" routerLinkActive="active" class="nav-link" (click)="closeSidebar()">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/>
@@ -93,6 +96,24 @@ type NavGroupKey = 'operations' | 'planning' | 'catalog' | 'admin';
             <span>{{ 'NAV.ORDERS' | translate }}</span>
           </a>
 
+          }
+          @if (!advanced()) {
+            @if (canViewSettings()) {
+              <a routerLink="/products" routerLinkActive="active" class="nav-link" (click)="closeSidebar()">{{ 'NAV.PRODUCTS' | translate }}</a>
+            }
+            @if (canViewTables() && moduleEnabled('tables')) {
+              <a [routerLink]="tablesArea.entryPath()" class="nav-link" [class.active]="isTablesNavActive()" (click)="closeSidebar()">{{ 'NAV.TABLES' | translate }}</a>
+            }
+            @if (canViewUsers() && moduleEnabled('users')) {
+              <a routerLink="/users" routerLinkActive="active" class="nav-link" (click)="closeSidebar()">{{ 'NAV.USERS' | translate }}</a>
+            }
+            @if (canViewSettings()) {
+              <a routerLink="/settings" routerLinkActive="active" class="nav-link" (click)="closeSidebar()">{{ 'NAV.SETTINGS' | translate }}</a>
+            } @else if (canOpenOrders() && moduleEnabled('kitchen_bar')) {
+              <a routerLink="/kitchen" routerLinkActive="active" class="nav-link" (click)="closeSidebar()">{{ 'NAV.KITCHEN_DISPLAY' | translate }}</a>
+              <a routerLink="/bar" routerLinkActive="active" class="nav-link" (click)="closeSidebar()">{{ 'NAV.BEVERAGES_DISPLAY' | translate }}</a>
+            }
+          } @else {
           @if (showOperationsGroup()) {
             <div class="nav-section">
               <button
@@ -301,9 +322,16 @@ type NavGroupKey = 'operations' | 'planning' | 'catalog' | 'admin';
               }
             </div>
           }
+          }
         </nav>
 
         <div class="sidebar-footer">
+          @if (user()?.tenant_id != null) {
+            <button type="button" class="btn btn-ghost" data-testid="staff-mode"
+              [attr.aria-pressed]="advanced()" (click)="toggleMode()">
+              {{ (advanced() ? 'NAV.MODE_SIMPLE' : 'NAV.MODE_ADVANCED') | translate }}
+            </button>
+          }
           <app-language-picker></app-language-picker>
           @if (user()) {
             <div class="user-info">
@@ -362,6 +390,17 @@ export class SidebarComponent implements OnInit, AfterViewInit, OnDestroy {
 
   user = signal<User | null>(null);
   sidebarOpen = signal(false);
+  advanced = signal(false);
+  canOpenOrders = computed(() => this.permissions.canAccessRoute(this.user(), '/staff/orders'));
+
+  toggleMode(): void {
+    if (this.user()?.tenant_id == null) return;
+    this.advanced.update(value => !value);
+    try {
+      localStorage.setItem('scanaki.mode.' + this.navScrollStorageKey(), this.advanced() ? 'advanced' : 'simple');
+    } catch { /* The switch still works when storage is unavailable. */ }
+    if (this.navScroll) this.navScroll.nativeElement.scrollTop = 0;
+  }
   operationsOpen = signal(false);
   planningOpen = signal(false);
   catalogOpen = signal(false);
@@ -422,6 +461,12 @@ export class SidebarComponent implements OnInit, AfterViewInit, OnDestroy {
     this.api.ensureTenantUiModulesLoaded().subscribe();
     this.api.user$.subscribe(user => {
       this.user.set(user);
+      this.advanced.set(user?.tenant_id == null);
+      if (user?.tenant_id != null) {
+        try {
+          this.advanced.set(localStorage.getItem('scanaki.mode.' + this.navScrollStorageKey()) === 'advanced');
+        } catch { /* Default to simple navigation. */ }
+      }
       if (user && String(user.role).toLowerCase() === 'owner') {
         this.api.getScheduleNotification().subscribe({
           next: (n) => this.api.workingPlanHasUpdates.set(n.has_updates),

@@ -107,6 +107,8 @@
     "CUSTOMER_VERIFICATION_EXPIRED": "Aquest enllaç de verificació ha caducat. Sol·liciteu-ne un de nou."
   },
   "NAV": {
+    "MODE_SIMPLE": "Mode senzill",
+    "MODE_ADVANCED": "Mode avançat",
     "HOME": "Inici",
     "DASHBOARD": "Tauler",
     "ORDERS": "Comandes",

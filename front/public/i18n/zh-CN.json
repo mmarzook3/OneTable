@@ -107,6 +107,8 @@
     "CUSTOMER_VERIFICATION_EXPIRED": "此邮箱验证链接已过期。请重新申请。"
   },
   "NAV": {
+    "MODE_SIMPLE": "简洁模式",
+    "MODE_ADVANCED": "高级模式",
     "HOME": "首页",
     "DASHBOARD": "仪表板",
     "ORDERS": "订单",
