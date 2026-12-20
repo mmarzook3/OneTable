@@ -1568,6 +1568,11 @@ $cart-expanded-max: 60vh;
 }
 
 .cart-summary {
+  width: 100%;
+  background: transparent;
+  border: 0;
+  color: inherit;
+  font: inherit;
   display: flex;
   align-items: center;
   padding: var(--space-2) var(--space-4) var(--space-3);

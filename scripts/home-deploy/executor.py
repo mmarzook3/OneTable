@@ -130,11 +130,28 @@ def deploy(sha, release):
     # Backup service must complete a NEW invocation successfully, not an already-running one.
     if run('systemctl', 'show', '-p', 'ActiveState', '--value', 'scanaki-home-backup.service', capture=True).strip() not in ('inactive', 'failed'):
         raise ValueError('Backup already running; retry after operator review')
-    before = run('systemctl', 'show', '-p', 'ExecMainStartTimestampMonotonic', '--value', 'scanaki-home-backup.service', capture=True).strip()
+    backups = Path('/home/marzook/scanaki-encrypted-backups')
+    before = set(backups.glob('scanaki-home-*/COMPLETE'))
     run('systemctl', 'start', 'scanaki-home-backup.service')
-    after = run('systemctl', 'show', '-p', 'ExecMainStartTimestampMonotonic', '--value', 'scanaki-home-backup.service', capture=True).strip()
-    if not after or after == '0' or before == after or run('systemctl', 'show', '-p', 'Result', '--value', 'scanaki-home-backup.service', capture=True).strip() != 'success':
-        raise ValueError('Fresh native backup not verified')
+    fresh = set(backups.glob('scanaki-home-*/COMPLETE')) - before
+    if len(fresh) != 1:
+        raise ValueError('Expected one new completed native backup')
+    folder = fresh.pop().parent
+    if folder.is_symlink() or folder.stat().st_uid != 0:
+        raise ValueError('Unexpected backup directory')
+    manifest = json.loads((folder / 'manifest.json').read_text())
+    if set(manifest) != {'database.dump.age', 'configuration.tar.gz.age'}:
+        raise ValueError('Incomplete backup manifest')
+    for name, expected in manifest.items():
+        artifact = folder / name
+        if artifact.is_symlink() or not artifact.stat().st_size:
+            raise ValueError('Invalid backup file')
+        with artifact.open('rb') as stream:
+            checksum = hashlib.sha256()
+            for chunk in iter(lambda: stream.read(1024**2), b''):
+                checksum.update(chunk)
+            if checksum.hexdigest() != expected:
+                raise ValueError('Backup checksum mismatch')
     if compose.read_bytes() != original:
         raise ValueError('HOME compose changed during preparation')
     shutil.copy2(compose, release / 'compose.before.json')

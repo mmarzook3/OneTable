@@ -217,17 +217,35 @@ class HomeDeployTests(unittest.TestCase):
         self.archive(release / 'images.tar', [executor.image_name(s, SHA) for s in executor.APPS])
         (release / 'digest').write_text(hashlib.sha256((release / 'images.tar').read_bytes()).hexdigest())
         calls = []
-        timestamps = iter(('100', '200'))
+        backups = root / 'backups'
+        backups.mkdir()
+        backup_path = patch.object(executor, 'Path', side_effect=lambda path:
+            backups if path == '/home/marzook/scanaki-encrypted-backups' else Path(path))
+        backup_path.start()
+        self.addCleanup(backup_path.stop)
 
         def run(*args, capture=False):
             calls.append(args)
             if args[:2] == ('systemctl', 'show'):
                 if 'ActiveState' in args:
                     return 'inactive\n'
-                if 'ExecMainStartTimestampMonotonic' in args:
-                    return next(timestamps)
-                if 'Result' in args:
-                    return 'success' if backup_ok else 'failed'
+            if args == ('systemctl', 'start', 'scanaki-home-backup.service') and backup_ok:
+                folder = backups / 'scanaki-home-test'
+                folder.mkdir()
+                manifest = {}
+                for name in ('database.dump.age', 'configuration.tar.gz.age'):
+                    (folder / name).write_bytes(b'fixture')
+                    manifest[name] = hashlib.sha256(b'fixture').hexdigest()
+                (folder / 'manifest.json').write_text(json.dumps(manifest))
+                (folder / 'COMPLETE').touch()
+                original_stat = Path.stat
+                def stat(path, **kwargs):
+                    if path == folder and kwargs.get('follow_symlinks', True):
+                        return SimpleNamespace(st_uid=0)
+                    return original_stat(path, **kwargs)
+                mock_stat = patch.object(Path, 'stat', stat)
+                mock_stat.start()
+                self.addCleanup(mock_stat.stop)
             if args[:3] == ('docker', 'image', 'inspect'):
                 return json.dumps([{'Id': 'sha256:fixture', 'Os': 'linux', 'Architecture': 'amd64',
                     'Config': {'Labels': {'org.opencontainers.image.revision': SHA,
@@ -249,7 +267,7 @@ class HomeDeployTests(unittest.TestCase):
             with patch.object(executor, 'ROOT', root), patch.object(executor, 'STATE', root), \
                  patch.object(executor, 'run', side_effect=run), patch.object(executor, 'probe'), \
                  patch.object(executor.shutil, 'disk_usage', return_value=SimpleNamespace(free=16 * 1024**3)):
-                with self.assertRaisesRegex(ValueError, 'Fresh native backup'):
+                with self.assertRaisesRegex(ValueError, 'Expected one new completed native backup'):
                     executor.deploy(SHA, release)
             self.assertFalse(any('stop' in c or 'app.migrate' in c for c in calls))
             self.assertEqual(json.loads((root / 'compose.json').read_text()), original)
