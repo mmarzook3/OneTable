@@ -210,6 +210,7 @@ export class MenuComponent implements OnInit, OnDestroy {
   /** When set (from staff link), PIN is not required; sent with getMenu and submitOrder. */
   private staffAccess: string | null = null;
   private pendingOrderIdempotencyKey: string | null = null;
+  private checkoutAfterRefresh: number | null = null;
   private destroyed = false;
   private routeSubscription?: Subscription;
   private trackingTimer?: ReturnType<typeof setInterval>;
@@ -264,6 +265,9 @@ export class MenuComponent implements OnInit, OnDestroy {
       this.cardElement?.destroy(); this.cardElement = null; this.stripe = null;
       this.stripeConnectedAccountId = null;
       this.pendingOrderIdempotencyKey = null;
+      this.checkoutAfterRefresh = null;
+      this.submitting.set(false);
+      this.nameInputValue = '';
       this.orderingPointAssignmentVersion.set(null);
     this.staffAccess =
       this.route.snapshot.queryParams['staff_access'] ??
@@ -311,11 +315,8 @@ export class MenuComponent implements OnInit, OnDestroy {
     const nameKey = `customer_name_${this.tableToken}`;
     const customerName = localStorage.getItem(nameKey);
 
-    if (!customerName) {
-      this.showNameModal.set(true);
-    } else {
-      this.customerName.set(customerName);
-    }
+    this.customerName.set(customerName || '');
+    this.showNameModal.set(false);
   }
 
   private generateUUID(): string {
@@ -363,7 +364,10 @@ export class MenuComponent implements OnInit, OnDestroy {
           localStorage.removeItem(`customer_name_${token}`);
           sessionStorage.removeItem(`pin_${token}`);
           this.placedOrders.set([]); this.orderHistory.set([]); this.cart.set([]);
-          this.customerName.set(''); this.currentPin = ''; this.showNameModal.set(true);
+          this.customerName.set(''); this.currentPin = ''; this.showNameModal.set(false);
+          this.checkoutAfterRefresh = null;
+          this.submitting.set(false);
+          this.nameInputValue = '';
         }
         if (assignment != null) localStorage.setItem(`tracking_assignment_${token}`, String(assignment));
         const productsWithSource = data.products.map((product: Product) => ({
@@ -1277,11 +1281,12 @@ export class MenuComponent implements OnInit, OnDestroy {
   }
 
   getTotalItems(): number {
-    return this.cart().reduce((sum, item) => sum + item.quantity, 0);
+    return this.cart().reduce((sum, item) => sum + (this.isMyCartItem(item) ? item.quantity : 0), 0);
   }
 
   getTotal(): number {
-    return this.cart().reduce((sum, item) => sum + item.product.price_cents * item.quantity, 0);
+    return this.cart().reduce((sum, item) =>
+      sum + (this.isMyCartItem(item) ? item.product.price_cents * item.quantity : 0), 0);
   }
 
   formatPrice(priceCents: number): string {
@@ -1355,6 +1360,7 @@ export class MenuComponent implements OnInit, OnDestroy {
   }
 
   private async doSubmitOrder() {
+    if (this.submitting()) return;
     const myLines = this.cart().filter(item => this.isMyCartItem(item));
     if (myLines.length === 0) {
       alert(this.translate.instant('MENU.PLACE_OWN_ITEMS_ONLY'));
@@ -1368,6 +1374,11 @@ export class MenuComponent implements OnInit, OnDestroy {
       customization_answers: item.customization_answers && Object.keys(item.customization_answers).length > 0 ? item.customization_answers : undefined
     }));
 
+    this.submitting.set(true);
+    const token = this.tableToken;
+    const session = this.sessionId;
+    const current = () => !this.destroyed && token === this.tableToken && session === this.sessionId;
+    if (this.nameInputValue.trim()) this.confirmName();
     // Try to get location (optional, non-blocking)
     let latitude: number | null = null;
     let longitude: number | null = null;
@@ -1387,7 +1398,7 @@ export class MenuComponent implements OnInit, OnDestroy {
       // Location denied or unavailable - continue without it
     }
 
-    this.submitting.set(true);
+    if (!current()) return;
     this.pendingOrderIdempotencyKey ??= this.generateUUID();
     this.api.submitOrder(this.tableToken, {
       items,
@@ -1403,6 +1414,7 @@ export class MenuComponent implements OnInit, OnDestroy {
       location_confirmed: this.automaticMode() ? this.tableConfirmed() : true,
     }).subscribe({
       next: (response: any) => {
+        if (!current()) return;
         const orderId = response.order_id;
         this.pendingOrderIdempotencyKey = null;
 
@@ -1432,19 +1444,12 @@ export class MenuComponent implements OnInit, OnDestroy {
           this.cartExpanded.set(false);
         }
 
+        this.checkoutAfterRefresh = response.payment_required || this.immediatePaymentRequired()
+          ? orderId : null;
         this.loadStoredOrders();
-
-        // Auto-trigger payment if immediate payment is required
-        if (response.payment_required || this.immediatePaymentRequired()) {
-          setTimeout(() => {
-            const currentOrder = this.placedOrders().find(o => o.id === orderId);
-            if (currentOrder) {
-              this.startCheckout(currentOrder);
-            }
-          }, 500);
-        }
       },
       error: (err) => {
+        if (!current()) return;
         this.submitting.set(false);
         const detail = err.error?.detail;
         const errorMsg = typeof detail === 'string'
@@ -1602,6 +1607,11 @@ export class MenuComponent implements OnInit, OnDestroy {
           this.trackingIdentityRestored = true;
         }
         this.trackingStale.set(false);
+        const checkout = restored.find(order => order.id === this.checkoutAfterRefresh);
+        if (checkout) {
+          this.checkoutAfterRefresh = null;
+          if (!this.showPaymentOptions()) this.startCheckout(checkout);
+        }
         this.saveOrders();
         finish();
       },

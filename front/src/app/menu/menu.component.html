@@ -509,7 +509,8 @@
     </div>
 
     <!-- Collapsed state -->
-    <div class="cart-summary" (click)="cartExpanded.set(!cartExpanded())">
+    <button type="button" class="cart-summary" [attr.aria-expanded]="cartExpanded()"
+      (click)="cartExpanded.set(!cartExpanded())">
       <div class="cart-summary-left">
         <div class="cart-icon-badge">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -526,7 +527,7 @@
         stroke="currentColor" stroke-width="2">
         <polyline points="18,15 12,9 6,15" />
       </svg>
-    </div>
+    </button>
 
     <!-- Expanded state -->
     @if (cartExpanded()) {
@@ -601,9 +602,14 @@
           [attr.maxlength]="maxNoteLength"></textarea>
       </div>
 
+      @if (!customerName()) {
+        <label class="cart-order-notes-label" for="guest-name">{{ 'MENU.NAME_OPTIONAL' | translate }}</label>
+        <input id="guest-name" class="name-input" autocomplete="given-name" maxlength="60"
+          [(ngModel)]="nameInputValue" [placeholder]="'MENU.ENTER_NAME' | translate" />
+      }
       <div class="cart-totals">
         <div class="cart-total-row">
-          <span>{{ 'COMMON.TOTAL' | translate }}</span>
+          <span>{{ (sharedCartEnabled() ? 'MENU.YOUR_ITEMS_TOTAL' : 'COMMON.TOTAL') | translate }}</span>
           <span class="cart-grand-total">{{ formatPrice(getTotal()) }}</span>
         </div>
       </div>
@@ -612,19 +618,19 @@
       <label class="table-confirmation">
         <input type="checkbox" [checked]="tableConfirmed()"
           (change)="tableConfirmed.set($any($event.target).checked)" />
-        <span>I am ordering for {{ tableName() }}{{ locationName() ? ' in ' + locationName() : '' }}</span>
+        <span>{{ 'MENU.CONFIRM_TABLE' | translate:{ table: tableName() + (locationName() ? ' (' + locationName() + ')' : '') } }}</span>
       </label>
       }
 
       <button class="place-order-btn" (click)="submitOrder()"
-        [disabled]="submitting() || !orderingAllowed() || (automaticMode() && !tableConfirmed())">
+        [disabled]="submitting() || !getTotalItems() || !orderingAllowed() || (automaticMode() && !tableConfirmed())">
         @if (submitting()) {
         <span class="btn-loading">
           <span class="spinner-small"></span>
           {{ 'COMMON.LOADING' | translate }}
         </span>
         } @else {
-        {{ placedOrders().length > 0 ? ('MENU.ADD_TO_ORDER' | translate) : ('MENU.PLACE_ORDER' | translate) }}
+        {{ (immediatePaymentRequired() ? 'MENU.CHECKOUT' : placedOrders().length > 0 ? 'MENU.ADD_TO_ORDER' : 'MENU.PLACE_ORDER') | translate }}
         }
       </button>
     </div>
