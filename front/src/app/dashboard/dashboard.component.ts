@@ -17,7 +17,7 @@ import {
   standalone: true,
   imports: [CommonModule, SidebarComponent, RouterLink, TranslateModule],
   template: `
-    <app-sidebar>
+    <app-sidebar #staffNav>
         <div class="page-header">
           <h1>{{ 'DASHBOARD.TITLE' | translate }}</h1>
         </div>
@@ -39,7 +39,7 @@ import {
             <span class="action-label">{{ 'DASHBOARD.WHATS_NEW_TITLE' | translate }}</span>
             <span class="action-desc">{{ 'DASHBOARD.WHATS_NEW_DESC' | translate }}</span>
           </button>
-          @if (canViewMyShift()) {
+          @if (staffNav.advanced() && canViewMyShift()) {
             <a routerLink="/my-shift" class="action-card" data-testid="dashboard-my-shift">
               <div class="action-icon">
                 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -62,6 +62,7 @@ import {
               }
             </a>
           }
+          @if (staffNav.advanced() || staffNav.canOpenOrders()) {
           <a routerLink="/staff/orders" class="action-card">
             <div class="action-icon">
               <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -72,7 +73,8 @@ import {
             <span class="action-label">{{ 'DASHBOARD.ORDERS_TITLE' | translate }}</span>
             <span class="action-desc">{{ 'DASHBOARD.ORDERS_DESC' | translate }}</span>
           </a>
-          @if (canViewReservations() && moduleEnabled('reservations')) {
+          }
+          @if (staffNav.advanced() && canViewReservations() && moduleEnabled('reservations')) {
           <a routerLink="/reservations" class="action-card">
             <div class="action-icon">
               <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -98,7 +100,7 @@ import {
             <span class="action-desc">{{ 'DASHBOARD.TABLES_DESC' | translate }}</span>
           </a>
           }
-          @if (moduleEnabled('kitchen_bar')) {
+          @if ((staffNav.advanced() || staffNav.canOpenOrders()) && moduleEnabled('kitchen_bar')) {
           <a routerLink="/kitchen" class="action-card">
             <div class="action-icon">
               <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -120,6 +122,7 @@ import {
             <span class="action-desc">{{ 'DASHBOARD.BEVERAGES_DESC' | translate }}</span>
           </a>
           }
+          @if (staffNav.advanced() || canShowAdminSections()) {
           <a routerLink="/products" class="action-card">
             <div class="action-icon">
               <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -129,7 +132,8 @@ import {
             <span class="action-label">{{ 'DASHBOARD.PRODUCTS_TITLE' | translate }}</span>
             <span class="action-desc">{{ 'DASHBOARD.PRODUCTS_DESC' | translate }}</span>
           </a>
-          @if (moduleEnabled('providers')) {
+          }
+          @if (staffNav.advanced() && moduleEnabled('providers')) {
           <a routerLink="/catalog" class="action-card">
             <div class="action-icon">
               <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -141,7 +145,7 @@ import {
             <span class="action-desc">{{ 'DASHBOARD.CATALOG_DESC' | translate }}</span>
           </a>
           }
-          @if (canViewCustomers()) {
+          @if (staffNav.advanced() && canViewCustomers()) {
           <a routerLink="/customers" class="action-card">
             <div class="action-icon">
               <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -155,7 +159,7 @@ import {
           </a>
           }
           @if (canShowAdminSections()) {
-            @if (moduleEnabled('working_plan')) {
+            @if (staffNav.advanced() && moduleEnabled('working_plan')) {
             <a routerLink="/working-plan" class="action-card">
               <div class="action-icon">
                 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -167,7 +171,7 @@ import {
               <span class="action-desc">{{ 'DASHBOARD.WORKING_PLAN_DESC' | translate }}</span>
             </a>
             }
-            @if (moduleEnabled('inventory')) {
+            @if (staffNav.advanced() && moduleEnabled('inventory')) {
             <a routerLink="/inventory" class="action-card">
               <div class="action-icon">
                 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">

@@ -107,6 +107,8 @@
     "CUSTOMER_VERIFICATION_EXPIRED": "यह ईमेल सत्यापन लिंक समाप्त हो गया है। नया अनुरोध करें।"
   },
   "NAV": {
+    "MODE_SIMPLE": "सरल मोड",
+    "MODE_ADVANCED": "उन्नत मोड",
     "HOME": "होम",
     "DASHBOARD": "डैशबोर्ड",
     "ORDERS": "ऑर्डर",

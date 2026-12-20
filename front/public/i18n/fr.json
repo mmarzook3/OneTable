@@ -107,6 +107,8 @@
     "CUSTOMER_VERIFICATION_EXPIRED": "Ce lien de vérification a expiré. Demandez-en un nouveau."
   },
   "NAV": {
+    "MODE_SIMPLE": "Mode simple",
+    "MODE_ADVANCED": "Mode avancé",
     "HOME": "Accueil",
     "DASHBOARD": "Tableau de bord",
     "ORDERS": "Commandes",

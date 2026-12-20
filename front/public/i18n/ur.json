@@ -107,6 +107,8 @@
     "CUSTOMER_VERIFICATION_EXPIRED": "یہ ای میل تصدیقی لنک ختم ہو چکا ہے۔ نیا درخواست کریں۔"
   },
   "NAV": {
+    "MODE_SIMPLE": "سادہ موڈ",
+    "MODE_ADVANCED": "جدید موڈ",
     "HOME": "ہوم",
     "DASHBOARD": "ڈیش بورڈ",
     "ORDERS": "آرڈرز",

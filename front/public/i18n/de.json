@@ -107,6 +107,8 @@
     "CUSTOMER_VERIFICATION_EXPIRED": "Dieser Bestätigungslink ist abgelaufen. Fordern Sie einen neuen an."
   },
   "NAV": {
+    "MODE_SIMPLE": "Einfacher Modus",
+    "MODE_ADVANCED": "Erweiterter Modus",
     "HOME": "Startseite",
     "DASHBOARD": "Übersicht",
     "ORDERS": "Bestellungen",
