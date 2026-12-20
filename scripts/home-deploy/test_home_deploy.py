@@ -219,8 +219,10 @@ class HomeDeployTests(unittest.TestCase):
         calls = []
         backups = root / 'backups'
         backups.mkdir()
-        self.enterContext(patch.object(executor, 'Path', side_effect=lambda path:
-            backups if path == '/home/marzook/scanaki-encrypted-backups' else Path(path)))
+        backup_path = patch.object(executor, 'Path', side_effect=lambda path:
+            backups if path == '/home/marzook/scanaki-encrypted-backups' else Path(path))
+        backup_path.start()
+        self.addCleanup(backup_path.stop)
 
         def run(*args, capture=False):
             calls.append(args)
@@ -241,7 +243,9 @@ class HomeDeployTests(unittest.TestCase):
                     if path == folder and kwargs.get('follow_symlinks', True):
                         return SimpleNamespace(st_uid=0)
                     return original_stat(path, **kwargs)
-                self.enterContext(patch.object(Path, 'stat', stat))
+                mock_stat = patch.object(Path, 'stat', stat)
+                mock_stat.start()
+                self.addCleanup(mock_stat.stop)
             if args[:3] == ('docker', 'image', 'inspect'):
                 return json.dumps([{'Id': 'sha256:fixture', 'Os': 'linux', 'Architecture': 'amd64',
                     'Config': {'Labels': {'org.opencontainers.image.revision': SHA,

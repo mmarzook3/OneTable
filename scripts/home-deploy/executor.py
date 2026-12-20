@@ -147,7 +147,10 @@ def deploy(sha, release):
         if artifact.is_symlink() or not artifact.stat().st_size:
             raise ValueError('Invalid backup file')
         with artifact.open('rb') as stream:
-            if hashlib.file_digest(stream, 'sha256').hexdigest() != expected:
+            checksum = hashlib.sha256()
+            for chunk in iter(lambda: stream.read(1024**2), b''):
+                checksum.update(chunk)
+            if checksum.hexdigest() != expected:
                 raise ValueError('Backup checksum mismatch')
     if compose.read_bytes() != original:
         raise ValueError('HOME compose changed during preparation')
