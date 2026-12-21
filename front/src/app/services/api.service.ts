@@ -1961,6 +1961,7 @@ export interface OrderPaymentLeg {
 }
 
 export interface Order {
+  collection_point?: 'reception' | 'bar' | null;
   id: number;
   table_name: string;
   table_id?: number | null;
@@ -3771,9 +3772,9 @@ export class ApiService {
   updateOrderKitchenStatus(
     orderId: number,
     status: string,
-    options?: { print_on_first_swipe?: boolean },
+    options?: { print_on_first_swipe?: boolean; collection_point?: 'reception' | 'bar' },
   ): Observable<KitchenStatusUpdateResponse> {
-    const body: { status: string; print_on_first_swipe?: boolean } = { status };
+    const body = { status, ...options };
     if (options?.print_on_first_swipe) body.print_on_first_swipe = true;
     return this.http.put<KitchenStatusUpdateResponse>(
       `${this.apiUrl}/orders/${orderId}/kitchen-status`, body,

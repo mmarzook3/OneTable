@@ -32,6 +32,7 @@ interface CartItem {
 }
 
 interface PlacedOrder {
+  collection_point?: 'reception' | 'bar' | null;
   id: number;
   items: CartItem[];
   notes: string;
@@ -1506,6 +1507,15 @@ export class MenuComponent implements OnInit, OnDestroy {
       && order.can_pay !== false && order.amount_remaining_cents !== 0;
   }
 
+  trackingLabel(order: PlacedOrder): string {
+    const status = this.getTrackingStatus(order);
+    if (order.collection_point && status === 'completed') return 'COLLECTION.COLLECTED';
+    if (order.collection_point && status === 'ready' && !this.trackingStale()) {
+      return order.collection_point === 'bar' ? 'COLLECTION.READY_BAR' : 'COLLECTION.READY_RECEPTION';
+    }
+    return 'ORDER_STATUS.' + status;
+  }
+
   getTrackingStatus(order: PlacedOrder): string {
     if (order.status === 'cancelled') return 'cancelled';
     const items = order.items.filter(item => item.status !== 'cancelled');
@@ -1596,6 +1606,7 @@ export class MenuComponent implements OnInit, OnDestroy {
             payment_state: row.payment_state || null,
             amount_remaining_cents: row.amount_remaining_cents,
             customer_payment_state: row.customer_payment_state,
+            collection_point: row.collection_point,
             can_pay: row.can_pay,
             can_cancel_order: row.can_cancel_order,
             payment_block_reason: row.payment_block_reason || null,

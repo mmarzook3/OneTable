@@ -13588,6 +13588,7 @@ def get_current_order(
                 "paid_at": active_order.paid_at.isoformat() if active_order.paid_at else None,
                 "payment_state": active_order.payment_state,
                 "order_status": active_order.status.value,
+                "collection_point": active_order.collection_point,
                 "notes": active_order.notes if active_order.session_id == sid and not viewer_payment["shared_bill"] else None,
                 "session_id": sid,
                 "customer_name": active_order.customer_name if active_order.session_id == sid else None,
@@ -16458,6 +16459,15 @@ def update_order_kitchen_status(
         raise HTTPException(status_code=404, detail="Order not found")
     if order.status == models.OrderStatus.cancelled:
         raise HTTPException(status_code=400, detail="Cancelled orders cannot be restored from Kitchen")
+    if order.requires_prepayment and order.kitchen_released_at is None:
+        raise HTTPException(status_code=409, detail="Order has not been released to Kitchen")
+    if status_update.collection_point:
+        if (status_update.status != models.OrderItemStatus.ready
+                or _order_channel_value(order) != "table" or order.delivery_integration_id):
+            raise HTTPException(status_code=400, detail="Collection requires a ready table order")
+        order.collection_point = status_update.collection_point
+    elif status_update.status in (models.OrderItemStatus.pending, models.OrderItemStatus.preparing):
+        order.collection_point = None
 
     items = session.exec(
         select(models.OrderItem).where(models.OrderItem.order_id == order_id)
@@ -16474,8 +16484,6 @@ def update_order_kitchen_status(
 
     print_job = None
     if status_update.print_on_first_swipe:
-        if order.requires_prepayment and order.kitchen_released_at is None:
-            raise HTTPException(status_code=409, detail="Order has not been released to Kitchen")
         if status_update.status == models.OrderItemStatus.preparing:
             # This order lock serializes devices/retries. Keep marked jobs permanently,
             # including done/failed jobs, so reverting status never permits another print.

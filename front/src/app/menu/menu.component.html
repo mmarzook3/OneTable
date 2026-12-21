@@ -223,7 +223,7 @@
         <div class="order-status-bar-inner">
           <span class="order-status-bar-dot" [class]="'status-' + getTrackingStatus(order)" aria-hidden="true"></span>
           <span class="order-status-bar-label">{{ 'ORDERS.YOUR_ORDER_STATUS' | translate }}:</span>
-          <span class="order-status-bar-value" aria-live="polite" [attr.data-testid]="'customer-order-status-' + order.id">{{ ('ORDER_STATUS.' + getTrackingStatus(order)) | translate }}</span>
+          <span class="order-status-bar-value" aria-live="polite" [attr.data-testid]="'customer-order-status-' + order.id">{{ trackingLabel(order) | translate }}</span>
         </div>
         }
       </section>
@@ -240,7 +240,7 @@
           </div>
           <div class="order-info">
             <span class="order-label">{{ 'ORDERS.ORDER_ID' | translate }} {{ order.id }}</span>
-            <span class="order-status-text">{{ 'ORDERS.STATUS' | translate }}: {{ ('ORDER_STATUS.' + getTrackingStatus(order)) | translate }}</span>
+            <span class="order-status-text">{{ 'ORDERS.STATUS' | translate }}: {{ trackingLabel(order) | translate }}</span>
           </div>
           <span class="order-total-badge">{{ formatPrice(order.total) }}</span>
           <svg class="chevron-toggle" [class.expanded]="ordersExpanded()" width="20" height="20" viewBox="0 0 24 24"

@@ -1257,6 +1257,16 @@
     "SELECT_FOR_FACTURA": "选择发票客户",
     "BILL_TO": "开票对象"
   },
+  "COLLECTION": {
+    "POINT": "取餐地点",
+    "TABLE": "送至餐桌",
+    "RECEPTION": "前台",
+    "BAR": "吧台",
+    "READY_RECEPTION": "请到前台取餐",
+    "READY_BAR": "请到吧台取餐",
+    "COLLECTED": "已取餐",
+    "MARK": "确认取餐"
+  },
   "ORDER_STATUS": {
     "pending": "待处理",
     "preparing": "准备中",

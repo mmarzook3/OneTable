@@ -1132,6 +1132,16 @@
     "SELECT_FOR_FACTURA": "Choisir le client pour la facture",
     "BILL_TO": "Facturer à"
   },
+  "COLLECTION": {
+    "POINT": "Point de retrait",
+    "TABLE": "Service à table",
+    "RECEPTION": "Réception",
+    "BAR": "Bar",
+    "READY_RECEPTION": "À retirer à la réception",
+    "READY_BAR": "À retirer au bar",
+    "COLLECTED": "Retirée",
+    "MARK": "Confirmer le retrait"
+  },
   "ORDER_STATUS": {
     "pending": "En attente",
     "preparing": "En préparation",

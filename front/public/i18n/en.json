@@ -1518,6 +1518,16 @@
     "SELECT_FOR_FACTURA": "Select customer for invoice",
     "BILL_TO": "Bill to"
   },
+  "COLLECTION": {
+    "POINT": "Collection point",
+    "TABLE": "Table service",
+    "RECEPTION": "Reception",
+    "BAR": "Bar",
+    "READY_RECEPTION": "Ready to collect at reception",
+    "READY_BAR": "Ready to collect at the bar",
+    "COLLECTED": "Collected",
+    "MARK": "Mark collected"
+  },
   "ORDER_STATUS": {
     "pending": "Pending",
     "preparing": "Preparing",

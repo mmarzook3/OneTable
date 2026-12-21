@@ -191,13 +191,26 @@ describe('KitchenDisplayComponent', () => {
     expect(mockAudio.setEnabled).toHaveBeenCalledWith(false);
   });
 
-  it('should play sound when WebSocket emits new_order and sound is enabled', () => {
+  it('alerts only once after a prepaid ticket becomes actionable', fakeAsync(() => {
+    mockApi.getKitchenOrders.and.returnValue(of([]));
     const fixture = TestBed.createComponent(KitchenDisplayComponent);
     fixture.detectChanges();
-    expect(mockAudio.playKitchenNewOrderAlert).not.toHaveBeenCalled();
+    const ticket = { ...printOrder(), requires_prepayment: true, kitchen_released_at: null };
+    mockApi.getKitchenOrders.and.returnValue(of([ticket]));
     orderUpdates$.next({ type: 'new_order' });
-    expect(mockAudio.playKitchenNewOrderAlert).toHaveBeenCalled();
-  });
+    tick(180);
+    expect(mockAudio.playKitchenNewOrderAlert).not.toHaveBeenCalled();
+    expect(fixture.componentInstance.activeOrders()).toEqual([]);
+    mockApi.getKitchenOrders.and.returnValue(of([{...ticket, kitchen_released_at: new Date().toISOString()}]));
+    orderUpdates$.next({ type: 'new_order' });
+    tick(180);
+    expect(mockAudio.playKitchenNewOrderAlert).toHaveBeenCalledTimes(1);
+    tick(3600);
+    orderUpdates$.next({ type: 'new_order' });
+    tick(180);
+    expect(mockAudio.playKitchenNewOrderAlert).toHaveBeenCalledTimes(1);
+    fixture.destroy();
+  }));
 
   it('should not play sound when sound is disabled and WebSocket emits', () => {
     spyOn(localStorage, 'getItem').and.returnValue('false');
@@ -230,7 +243,7 @@ describe('KitchenDisplayComponent', () => {
     }
 
     expect(mockApi.getKitchenOrders).not.toHaveBeenCalled();
-    expect(mockAudio.playKitchenNewOrderAlert).toHaveBeenCalledTimes(1);
+    expect(mockAudio.playKitchenNewOrderAlert).not.toHaveBeenCalled();
     tick(180);
     expect(mockApi.getKitchenOrders).toHaveBeenCalledTimes(1);
     fixture.destroy();

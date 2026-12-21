@@ -1257,6 +1257,16 @@
     "SELECT_FOR_FACTURA": "Client per a la factura",
     "BILL_TO": "Facturar a"
   },
+  "COLLECTION": {
+    "POINT": "Punt de recollida",
+    "TABLE": "Servei a taula",
+    "RECEPTION": "Recepció",
+    "BAR": "Barra",
+    "READY_RECEPTION": "A punt per recollir a recepció",
+    "READY_BAR": "A punt per recollir a la barra",
+    "COLLECTED": "Recollit",
+    "MARK": "Confirma la recollida"
+  },
   "ORDER_STATUS": {
     "pending": "Pendent",
     "preparing": "Preparant",
