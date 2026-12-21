@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import date, datetime, timedelta, timezone
 import re
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, Field
@@ -25,6 +25,7 @@ _DAY_NAMES = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday"
 
 
 class LocationCreate(BaseModel):
+    collection_point: Literal["bar", "reception"] | None = None
     name: str = Field(min_length=1, max_length=120)
     display_name: str = Field(min_length=1, max_length=160)
     slug: str | None = Field(default=None, max_length=120)
@@ -33,6 +34,7 @@ class LocationCreate(BaseModel):
 
 
 class LocationUpdate(BaseModel):
+    collection_point: Literal["bar", "reception"] | None = None
     name: str | None = Field(default=None, min_length=1, max_length=120)
     display_name: str | None = Field(default=None, min_length=1, max_length=160)
     slug: str | None = Field(default=None, min_length=1, max_length=120)
@@ -178,6 +180,7 @@ def _create_location(
         display_name=display_name,
         slug=slug,
         location_type=location_type,
+        collection_point=body.collection_point,
         sort_order=body.sort_order,
     )
     session.add(row)
@@ -218,6 +221,8 @@ def _update_location(
         row.slug = slug
     if location_type is not None:
         row.location_type = location_type
+    if "collection_point" in body.model_fields_set:
+        row.collection_point = body.collection_point
     if body.is_active is not None:
         row.is_active = body.is_active
     if body.sort_order is not None:

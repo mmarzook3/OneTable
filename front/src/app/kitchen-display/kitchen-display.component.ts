@@ -424,7 +424,7 @@ const VIEW_CATEGORY: Record<string, string> = {
                 @if (order.order_channel === 'table' && !order.delivery_integration_id && getOrderActionTarget(order) === 'ready') {
                   <label class="collection-choice">
                     {{ 'COLLECTION.POINT' | translate }}
-                    <select [value]="collectionChoices()[order.id] || ''"
+                    <select [value]="collectionChoice(order)"
                       [disabled]="isOrderInteractionDisabled(order.id)"
                       [attr.data-testid]="'collection-point-' + order.id"
                       (change)="chooseCollection(order.id, $any($event.target).value)">
@@ -2086,11 +2086,15 @@ export class KitchenDisplayComponent implements OnInit, AfterViewInit, OnDestroy
   loading = signal(true);
   lastRefreshAt = signal<Date | null>(null);
   soundEnabled = signal(true);
-  collectionChoices = signal<Record<number, 'reception' | 'bar' | undefined>>({});
+  collectionChoices = signal<Record<number, 'reception' | 'bar' | '' | undefined>>({});
+
+  collectionChoice(order: Order): 'reception' | 'bar' | '' {
+    return this.collectionChoices()[order.id] ?? order.default_collection_point ?? '';
+  }
 
   chooseCollection(id: number, value: string): void {
     this.collectionChoices.update(current => ({
-      ...current, [id]: value === 'reception' || value === 'bar' ? value : undefined,
+      ...current, [id]: value === 'reception' || value === 'bar' ? value : '',
     }));
   }
   itemStatusDropdownOpen = signal<string | null>(null);
@@ -3737,14 +3741,20 @@ export class KitchenDisplayComponent implements OnInit, AfterViewInit, OnDestroy
     );
     if (!hasMatchingItems) return;
     this.orderActionBusy.update((current) => new Set(current).add(order.id));
-    const point = target === 'ready' ? this.collectionChoices()[order.id] : undefined;
+    const point = target === 'ready' ? this.collectionChoice(order) : undefined;
     const update = target === 'preparing'
       ? this.api.updateOrderKitchenStatus(order.id, target, { print_on_first_swipe: true })
       : point ? this.api.updateOrderKitchenStatus(order.id, target, { collection_point: point })
       : this.api.updateOrderKitchenStatus(order.id, target);
     update.subscribe({
       next: (response) => {
-        if (point) this.chooseCollection(order.id, '');
+        if (target === 'ready') {
+          this.collectionChoices.update(current => {
+            const next = { ...current };
+            delete next[order.id];
+            return next;
+          });
+        }
         if (response?.print_job) {
           this.recordOrderPrintNotice(order.id, response.print_job.status, response.print_bridge?.agent_online);
         }
