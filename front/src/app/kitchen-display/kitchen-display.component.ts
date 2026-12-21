@@ -2072,7 +2072,7 @@ export class KitchenDisplayComponent implements OnInit, AfterViewInit, OnDestroy
   private lastOrderAlertAt = 0;
   private orderNavigationFrameId: number | null = null;
   private ticketReviewFrameId: number | null = null;
-  private knownTicketItemKeys = new Map<number, Set<string>>();
+  private knownTicketItemKeys = new Map<number, Map<string, number>>();
   private pendingTicketReviewResets = new Set<number>();
   private heartbeatInFlight = false;
   private heartbeatConsecutiveFailures = 0;
@@ -2620,14 +2620,19 @@ export class KitchenDisplayComponent implements OnInit, AfterViewInit, OnDestroy
     const nextNewItems: Record<number, string[]> = {};
 
     for (const order of orders) {
-      const keys = new Set(this.getSortedItems(order.items || []).map((item) => this.itemReviewKey(item)));
+      const quantities = new Map<string, number>();
+      for (const item of order.items || []) {
+        const key = this.itemReviewKey(item);
+        quantities.set(key, (quantities.get(key) ?? 0) + item.quantity);
+      }
       const previous = this.knownTicketItemKeys.get(order.id);
-      const retainedNew = (this.newTicketItemKeys()[order.id] || []).filter((key) => keys.has(key));
-      const additions = previous ? [...keys].filter((key) => !previous.has(key)) : [];
+      const retainedNew = (this.newTicketItemKeys()[order.id] || []).filter(key => quantities.has(key));
+      const additions = previous ? [...quantities.keys()].filter(key =>
+        (quantities.get(key) ?? 0) > (previous.get(key) ?? 0)) : [];
       const combinedNew = [...new Set([...retainedNew, ...additions])];
       if (combinedNew.length > 0) nextNewItems[order.id] = combinedNew;
       if (additions.length > 0) resetReviewOrderIds.add(order.id);
-      this.knownTicketItemKeys.set(order.id, keys);
+      this.knownTicketItemKeys.set(order.id, quantities);
     }
 
     for (const orderId of [...this.knownTicketItemKeys.keys()]) {

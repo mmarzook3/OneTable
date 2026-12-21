@@ -16466,7 +16466,7 @@ def update_order_kitchen_status(
                 or _order_channel_value(order) != "table" or order.delivery_integration_id):
             raise HTTPException(status_code=400, detail="Collection requires a ready table order")
         order.collection_point = status_update.collection_point
-    elif status_update.status in (models.OrderItemStatus.pending, models.OrderItemStatus.preparing):
+    elif status_update.status != models.OrderItemStatus.delivered:
         order.collection_point = None
 
     items = session.exec(
