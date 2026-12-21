@@ -147,6 +147,48 @@ class TestKitchenFirstSwipe(existing.TestPrintJobs):
         self.assertEqual(self.swipe().status_code, 409)
         self.assertEqual(self.jobs(), [])
 
+    def test_collection_destination_survives_handover_and_clears_on_reopen(self):
+        for point in ("bar", "reception"):
+            response = self.client.put(
+                f"/orders/{self.order_id}/kitchen-status",
+                headers=existing._bearer_headers(self.owner_a),
+                json={"status": "ready", "collection_point": point},
+            )
+            self.assertEqual(response.status_code, 200)
+            self.session.expire_all()
+            order = self.session.get(models.Order, self.order_id)
+            self.assertEqual(order.collection_point, point)
+            self.assertEqual(self.swipe("delivered", False).status_code, 200)
+            self.session.refresh(order)
+            self.assertEqual(order.collection_point, point)
+            self.assertEqual(self.swipe("ready", False).status_code, 200)
+            self.session.refresh(order)
+            self.assertIsNone(order.collection_point)
+            self.assertEqual(self.swipe("preparing", False).status_code, 200)
+            self.session.refresh(order)
+            self.assertIsNone(order.collection_point)
+        self.assertEqual(self.jobs(), [])
+
+    def test_collection_rejects_invalid_location_delivery_and_unreleased_order(self):
+        def ready(point):
+            return self.client.put(
+                f"/orders/{self.order_id}/kitchen-status",
+                headers=existing._bearer_headers(self.owner_a),
+                json={"status": "ready", "collection_point": point},
+            ).status_code
+        self.assertEqual(ready("unknown"), 422)
+        order = self.session.get(models.Order, self.order_id)
+        order.order_channel = models.OrderChannel.satisfecho_delivery
+        self.session.add(order)
+        self.session.commit()
+        self.assertEqual(ready("bar"), 400)
+        order.order_channel = models.OrderChannel.table
+        order.requires_prepayment = True
+        self.session.add(order)
+        self.session.commit()
+        self.assertEqual(ready("reception"), 409)
+        self.assertEqual(self.jobs(), [])
+
     def test_paid_status_is_preserved(self):
         order = self.session.get(models.Order, self.order_id)
         order.status = models.OrderStatus.paid

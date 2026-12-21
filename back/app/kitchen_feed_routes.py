@@ -240,6 +240,7 @@ def _build_kitchen_order_feed(
                 "payment_state": order.payment_state,
                 "staff_urgent": bool(order.staff_urgent),
                 "order_channel": channel,
+                "collection_point": order.collection_point,
                 "delivery_address": order.delivery_address,
                 "customer_phone": order.customer_phone,
                 "delivery_integration_id": order.delivery_integration_id,

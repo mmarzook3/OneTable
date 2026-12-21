@@ -1132,6 +1132,16 @@
     "SELECT_FOR_FACTURA": "Cliente para la factura",
     "BILL_TO": "Facturar a"
   },
+  "COLLECTION": {
+    "POINT": "Punto de recogida",
+    "TABLE": "Servicio en mesa",
+    "RECEPTION": "Recepción",
+    "BAR": "Barra",
+    "READY_RECEPTION": "Listo para recoger en recepción",
+    "READY_BAR": "Listo para recoger en la barra",
+    "COLLECTED": "Recogido",
+    "MARK": "Confirmar recogida"
+  },
   "ORDER_STATUS": {
     "pending": "Pendiente",
     "preparing": "Preparando",

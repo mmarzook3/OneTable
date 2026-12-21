@@ -1,6 +1,6 @@
 from datetime import date, datetime, time, timezone
 from enum import Enum
-from typing import Any
+from typing import Any, Literal
 from uuid import UUID, uuid4
 
 from sqlalchemy import Column, Date, DateTime, Enum as SAEnum, ForeignKey, Text, Time, UniqueConstraint
@@ -1821,6 +1821,7 @@ class Order(TenantMixin, table=True):
     revolut_order_id: str | None = None  # Revolut Merchant order id when paying via Revolut
     # Public prepayment orders are invisible to KDS until kitchen_released_at is set.
     requires_prepayment: bool = Field(default=False, index=True)
+    collection_point: str | None = Field(default=None, max_length=16)
     kitchen_released_at: datetime | None = Field(default=None, index=True)
     payment_state: str | None = Field(default=None, max_length=32, index=True)
     payment_amount_cents: int | None = Field(default=None, ge=0)
@@ -2411,6 +2412,7 @@ class OrderItemStatusUpdate(SQLModel):
 
 
 class OrderKitchenStatusUpdate(OrderItemStatusUpdate):
+    collection_point: Literal["reception", "bar"] | None = None
     print_on_first_swipe: bool = False
 
 

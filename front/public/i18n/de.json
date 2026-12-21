@@ -1132,6 +1132,16 @@
     "SELECT_FOR_FACTURA": "Kunde für Rechnung auswählen",
     "BILL_TO": "Rechnungsadresse"
   },
+  "COLLECTION": {
+    "POINT": "Abholort",
+    "TABLE": "Tischservice",
+    "RECEPTION": "Rezeption",
+    "BAR": "Bar",
+    "READY_RECEPTION": "An der Rezeption abholbereit",
+    "READY_BAR": "An der Bar abholbereit",
+    "COLLECTED": "Abgeholt",
+    "MARK": "Abholung bestätigen"
+  },
   "ORDER_STATUS": {
     "pending": "Ausstehend",
     "preparing": "In Zubereitung",

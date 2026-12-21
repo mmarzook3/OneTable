@@ -421,6 +421,23 @@ const VIEW_CATEGORY: Record<string, string> = {
                     {{ ticketReviewButtonLabel(order) }}
                   </button>
                 }
+                @if (order.order_channel === 'table' && !order.delivery_integration_id && getOrderActionTarget(order) === 'ready') {
+                  <label class="collection-choice">
+                    {{ 'COLLECTION.POINT' | translate }}
+                    <select [value]="collectionChoices()[order.id] || ''"
+                      [disabled]="isOrderInteractionDisabled(order.id)"
+                      [attr.data-testid]="'collection-point-' + order.id"
+                      (change)="chooseCollection(order.id, $any($event.target).value)">
+                      <option value="">{{ 'COLLECTION.TABLE' | translate }}</option>
+                      <option value="reception">{{ 'COLLECTION.RECEPTION' | translate }}</option>
+                      <option value="bar">{{ 'COLLECTION.BAR' | translate }}</option>
+                    </select>
+                  </label>
+                } @else if (order.collection_point && getOrderActionTarget(order) === 'delivered') {
+                  <strong class="collection-choice">
+                    {{ (order.collection_point === 'bar' ? 'COLLECTION.READY_BAR' : 'COLLECTION.READY_RECEPTION') | translate }}
+                  </strong>
+                }
                 <footer class="order-actions">
                   @if (getOrderActionTarget(order)) {
                     @if (ticketRequiresReview(order)) {
@@ -908,6 +925,14 @@ const VIEW_CATEGORY: Record<string, string> = {
     .kds-overview-value { font-size: 1.25rem; }
     .kds-clock-value { font-size: 1.35rem; letter-spacing: -.02em; }
     .kds-ready-summary .kds-overview-value { color: #15803d; }
+    .collection-choice {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 8px; padding: 4px 12px; color: #ffd88a; background: #302719;
+    }
+    .collection-choice select {
+      min-height: 44px; max-width: 55%; padding: 6px; border-radius: 6px;
+      background: #211c15; color: white; border: 1px solid #bf9847;
+    }
     .stock-btn,
     .timer-settings-btn,
     .fullscreen-btn {
@@ -2047,7 +2072,7 @@ export class KitchenDisplayComponent implements OnInit, AfterViewInit, OnDestroy
   private lastOrderAlertAt = 0;
   private orderNavigationFrameId: number | null = null;
   private ticketReviewFrameId: number | null = null;
-  private knownTicketItemKeys = new Map<number, Set<string>>();
+  private knownTicketItemKeys = new Map<number, Map<string, number>>();
   private pendingTicketReviewResets = new Set<number>();
   private heartbeatInFlight = false;
   private heartbeatConsecutiveFailures = 0;
@@ -2061,6 +2086,13 @@ export class KitchenDisplayComponent implements OnInit, AfterViewInit, OnDestroy
   loading = signal(true);
   lastRefreshAt = signal<Date | null>(null);
   soundEnabled = signal(true);
+  collectionChoices = signal<Record<number, 'reception' | 'bar' | undefined>>({});
+
+  chooseCollection(id: number, value: string): void {
+    this.collectionChoices.update(current => ({
+      ...current, [id]: value === 'reception' || value === 'bar' ? value : undefined,
+    }));
+  }
   itemStatusDropdownOpen = signal<string | null>(null);
   /** 'kitchen' = cocina (Main Course), 'bar' = beverages only */
   viewMode = signal<'kitchen' | 'bar'>('kitchen');
@@ -2208,6 +2240,7 @@ export class KitchenDisplayComponent implements OnInit, AfterViewInit, OnDestroy
     };
 
     const list = this.orders().filter((o) => {
+      if (o.requires_prepayment && !o.kitchen_released_at) return false;
       if (this.locationSelection() !== 'all' && o.location_id !== this.locationSelection()) return false;
       if (!['pending', 'preparing', 'ready', 'partially_delivered', 'paid'].includes(o.status)) return false;
       const items = (o.items ?? []).filter(itemVisible);
@@ -2343,10 +2376,7 @@ export class KitchenDisplayComponent implements OnInit, AfterViewInit, OnDestroy
       this.api.connectWebSocket();
       this.wsSub = this.api.orderUpdates$.subscribe((update: unknown) => {
         if (update && typeof update === 'object' && 'type' in update) {
-          const type = (update as { type: string }).type;
-          if (['new_order', 'items_added'].includes(type)) {
-            this.triggerNewOrderAlert();
-          }
+          // Only a refreshed, actionable kitchen ticket can trigger an alert.
           this.scheduleOrderEventRefresh();
         }
       });
@@ -2590,14 +2620,19 @@ export class KitchenDisplayComponent implements OnInit, AfterViewInit, OnDestroy
     const nextNewItems: Record<number, string[]> = {};
 
     for (const order of orders) {
-      const keys = new Set(this.getSortedItems(order.items || []).map((item) => this.itemReviewKey(item)));
+      const quantities = new Map<string, number>();
+      for (const item of order.items || []) {
+        const key = this.itemReviewKey(item);
+        quantities.set(key, (quantities.get(key) ?? 0) + item.quantity);
+      }
       const previous = this.knownTicketItemKeys.get(order.id);
-      const retainedNew = (this.newTicketItemKeys()[order.id] || []).filter((key) => keys.has(key));
-      const additions = previous ? [...keys].filter((key) => !previous.has(key)) : [];
+      const retainedNew = (this.newTicketItemKeys()[order.id] || []).filter(key => quantities.has(key));
+      const additions = previous ? [...quantities.keys()].filter(key =>
+        (quantities.get(key) ?? 0) > (previous.get(key) ?? 0)) : [];
       const combinedNew = [...new Set([...retainedNew, ...additions])];
       if (combinedNew.length > 0) nextNewItems[order.id] = combinedNew;
       if (additions.length > 0) resetReviewOrderIds.add(order.id);
-      this.knownTicketItemKeys.set(order.id, keys);
+      this.knownTicketItemKeys.set(order.id, quantities);
     }
 
     for (const orderId of [...this.knownTicketItemKeys.keys()]) {
@@ -3203,8 +3238,7 @@ export class KitchenDisplayComponent implements OnInit, AfterViewInit, OnDestroy
         const activeIds = new Set(this.activeOrders().map((order) => order.id));
         if (
           this.orderAlertsReady &&
-          [...activeIds].some((id) => !this.knownActiveOrderIds.has(id)) &&
-          Date.now() - this.lastOrderAlertAt > 3500
+          (resetReviewOrderIds.size > 0 || [...activeIds].some(id => !this.knownActiveOrderIds.has(id)))
         ) {
           this.triggerNewOrderAlert();
         }
@@ -3583,7 +3617,7 @@ export class KitchenDisplayComponent implements OnInit, AfterViewInit, OnDestroy
     const target = this.getOrderActionTarget(order);
     if (target === 'preparing') return 'Start';
     if (target === 'ready') return 'Ready';
-    if (target === 'delivered') return 'Complete';
+    if (target === 'delivered') return order.collection_point ? this.translate.instant('COLLECTION.MARK') : 'Complete';
     return '';
   }
 
@@ -3703,11 +3737,14 @@ export class KitchenDisplayComponent implements OnInit, AfterViewInit, OnDestroy
     );
     if (!hasMatchingItems) return;
     this.orderActionBusy.update((current) => new Set(current).add(order.id));
+    const point = target === 'ready' ? this.collectionChoices()[order.id] : undefined;
     const update = target === 'preparing'
       ? this.api.updateOrderKitchenStatus(order.id, target, { print_on_first_swipe: true })
+      : point ? this.api.updateOrderKitchenStatus(order.id, target, { collection_point: point })
       : this.api.updateOrderKitchenStatus(order.id, target);
     update.subscribe({
       next: (response) => {
+        if (point) this.chooseCollection(order.id, '');
         if (response?.print_job) {
           this.recordOrderPrintNotice(order.id, response.print_job.status, response.print_bridge?.agent_online);
         }
