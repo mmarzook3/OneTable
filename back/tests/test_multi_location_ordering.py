@@ -115,6 +115,18 @@ class TestMultiLocationOrdering(PgClientTestCase):
         self.assertEqual(response.status_code, 201, response.text)
         return response.json()
 
+    def test_collection_defaults_are_validated_and_tenant_scoped(self):
+        path = f"/locations/{self.default_location.id}"
+        def update(body, user):
+            return self.client.patch(path, headers=_headers(user), json=body)
+        self.assertEqual(update({"collection_point": "bar"}, self.other_owner).status_code, 404)
+        self.assertEqual(update({"collection_point": "other"}, self.owner).status_code, 422)
+        for point in ("bar", "reception", None):
+            result = update({"collection_point": point}, self.owner)
+            self.assertEqual(result.status_code, 200)
+            self.assertEqual(result.json()["collection_point"], point)
+            self.assertEqual(update({"sort_order": 1}, self.owner).json()["collection_point"], point)
+
     def test_default_location_backfill_and_tenant_isolation(self) -> None:
         point = models.Table(
             tenant_id=self.tenant.id,

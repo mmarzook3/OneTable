@@ -1579,6 +1579,7 @@ export interface TenantLocation {
   display_name: string;
   slug: string;
   location_type: 'pub' | 'lounge' | 'hotel_building' | 'other';
+  collection_point?: 'bar' | 'reception' | null;
   is_active: boolean;
   sort_order: number;
   menu_mode: 'inherit' | 'override';
@@ -3214,6 +3215,7 @@ export class ApiService {
   }
 
   createLocation(body: {
+    collection_point?: 'bar' | 'reception' | null;
     name: string;
     display_name: string;
     slug?: string | null;

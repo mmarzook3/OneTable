@@ -1,6 +1,7 @@
 import { CommonModule } from '@angular/common';
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { TranslateModule } from '@ngx-translate/core';
 import { RouterLink } from '@angular/router';
 import { forkJoin } from 'rxjs';
 
@@ -31,7 +32,7 @@ const DAYS: Array<{ key: WeekDay; label: string }> = [
 @Component({
   selector: 'app-locations',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, SidebarComponent],
+  imports: [CommonModule, FormsModule, RouterLink, SidebarComponent, TranslateModule],
   template: `
     <app-sidebar>
       <div class="location-page">
@@ -142,6 +143,13 @@ const DAYS: Array<{ key: WeekDay; label: string }> = [
                     <label>Customer display name <input [(ngModel)]="editLocation.display_name"></label>
                     <label>Location type <select [(ngModel)]="editLocation.location_type"><option value="pub">Pub or restaurant</option><option value="lounge">Lounge</option><option value="hotel_building">Hotel building</option><option value="other">Other</option></select></label>
                     <label>Display order <input type="number" [(ngModel)]="editLocation.sort_order"></label>
+                    <label>{{ 'COLLECTION.POINT' | translate }}
+                      <select [(ngModel)]="editLocation.collection_point" data-testid="location-collection">
+                        <option [ngValue]="null">{{ 'COLLECTION.TABLE' | translate }}</option>
+                        <option value="bar">{{ 'COLLECTION.BAR' | translate }}</option>
+                        <option value="reception">{{ 'COLLECTION.RECEPTION' | translate }}</option>
+                      </select>
+                    </label>
                   </div>
                   <div class="section-actions"><button class="btn btn-primary" type="button" (click)="saveIdentity()" [disabled]="saving()">Save identity</button></div>
                 </section>
@@ -306,7 +314,7 @@ export class LocationsComponent implements OnInit {
   unlimited = computed(() => !!this.locations()[0]?.ordering_points_unlimited);
 
   newLocation = { name: '', display_name: '', location_type: 'pub' };
-  editLocation = { name: '', display_name: '', location_type: 'pub', sort_order: 0 };
+  editLocation = { name: '', display_name: '', location_type: 'pub', sort_order: 0, collection_point: null as TenantLocation['collection_point'] };
   pointForm = { service_point_type: 'table', display_number: '', seat_count: 4, is_ordering_enabled: true };
   bulkForm: any = { service_point_type: 'room', start_number: null, end_number: null, values: '', seat_count: 2, is_ordering_enabled: true };
   pauseReason = '';
@@ -340,7 +348,7 @@ export class LocationsComponent implements OnInit {
 
   openLocation(location: TenantLocation): void {
     this.selectedLocation.set(location); this.activeTab.set('overview'); this.detailLoading.set(true); this.error.set('');
-    this.editLocation = { name: location.name, display_name: location.display_name, location_type: location.location_type, sort_order: location.sort_order };
+    this.editLocation = { name: location.name, display_name: location.display_name, location_type: location.location_type, sort_order: location.sort_order, collection_point: location.collection_point ?? null };
     forkJoin({
       points: this.api.getLocationOrderingPoints(location.id),
       menu: this.api.getLocationMenu(location.id),
@@ -368,7 +376,7 @@ export class LocationsComponent implements OnInit {
   }
   pauseOrdering(): void { const row = this.selectedLocation(); if (!row) return; this.api.pauseLocation(row.id, this.pauseReason).subscribe({ next: () => this.refreshSelected(row.id), error: (err) => this.error.set(err?.error?.detail || 'Could not pause location.') }); }
   resumeOrdering(): void { const row = this.selectedLocation(); if (!row) return; this.api.resumeLocation(row.id).subscribe({ next: () => this.refreshSelected(row.id), error: (err) => this.error.set(err?.error?.detail || 'Could not resume location.') }); }
-  private refreshSelected(id: number): void { this.api.getLocations().subscribe((rows) => { this.locations.set(rows); const row = rows.find((item) => item.id === id); if (row) { this.selectedLocation.set(row); this.editLocation = { name: row.name, display_name: row.display_name, location_type: row.location_type, sort_order: row.sort_order }; } }); }
+  private refreshSelected(id: number): void { this.api.getLocations().subscribe((rows) => { this.locations.set(rows); const row = rows.find((item) => item.id === id); if (row) { this.selectedLocation.set(row); this.editLocation = { name: row.name, display_name: row.display_name, location_type: row.location_type, sort_order: row.sort_order, collection_point: row.collection_point ?? null }; } }); }
 
   createPoint(event: Event): void { event.preventDefault(); const location = this.selectedLocation(); if (!location) return; this.api.createLocationOrderingPoint(location.id, this.pointForm).subscribe({ next: () => { this.pointForm.display_number = ''; this.showPointForm.set(false); this.reloadPoints(location.id); this.refreshSelected(location.id); }, error: (err) => this.error.set(this.apiError(err)) }); }
   togglePoint(point: Table, event: Event): void { const location = this.selectedLocation(); if (!location || point.id == null) return; const enabled = (event.target as HTMLInputElement).checked; this.api.updateLocationOrderingPoint(location.id, point.id, { is_ordering_enabled: enabled }).subscribe({ next: () => { this.reloadPoints(location.id); this.refreshSelected(location.id); }, error: (err) => { (event.target as HTMLInputElement).checked = !enabled; this.error.set(this.apiError(err)); } }); }
