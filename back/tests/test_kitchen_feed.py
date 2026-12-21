@@ -40,6 +40,7 @@ class TestKitchenFeed(PgClientTestCase):
             name="Lounge",
             display_name="Sports Lounge",
             slug="sports-lounge",
+            collection_point="bar",
         )
         self.session.add(self.user)
         self.session.add(location)
@@ -128,6 +129,7 @@ class TestKitchenFeed(PgClientTestCase):
         self.assertEqual(row["service_point_label"], "Table 1")
         self.assertEqual(row["items"][0]["product_name"], "Kitchen item")
         self.assertEqual(row["items"][0]["kitchen_station_route"], "kitchen")
+        self.assertEqual(row["default_collection_point"], "bar")
 
     def test_feed_limit_is_enforced(self) -> None:
         for _ in range(4):

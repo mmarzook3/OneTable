@@ -1961,6 +1961,7 @@ export interface OrderPaymentLeg {
 }
 
 export interface Order {
+  default_collection_point?: 'reception' | 'bar' | null;
   collection_point?: 'reception' | 'bar' | null;
   id: number;
   table_name: string;

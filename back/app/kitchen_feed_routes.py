@@ -241,6 +241,11 @@ def _build_kitchen_order_feed(
                 "staff_urgent": bool(order.staff_urgent),
                 "order_channel": channel,
                 "collection_point": order.collection_point,
+                "default_collection_point": (
+                    location.collection_point
+                    if location and location.tenant_id == tenant_id and channel == "table"
+                    and not order.delivery_integration_id else None
+                ),
                 "delivery_address": order.delivery_address,
                 "customer_phone": order.customer_phone,
                 "delivery_integration_id": order.delivery_integration_id,

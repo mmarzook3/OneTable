@@ -1122,6 +1122,7 @@ class TenantLocation(TenantMixin, table=True):
     display_name: str = Field(max_length=160)
     slug: str = Field(max_length=120, index=True)
     location_type: str = Field(default="pub", max_length=32)
+    collection_point: str | None = Field(default=None, max_length=16)
     is_active: bool = Field(default=True, index=True)
     sort_order: int = Field(default=0)
     menu_mode: str = Field(default="inherit", max_length=16)
