@@ -156,6 +156,7 @@ const ROUTE_ROLES: Record<string, UserRole[]> = {
   '/bar': ['owner', 'admin', 'kitchen', 'bartender', 'waiter', 'receptionist'],
   '/inventory': ['owner', 'admin'],
   '/reports': ['owner', 'admin'],
+  '/finance': ['owner', 'admin'],
   '/settings': ['owner', 'admin'],
   '/users': ['owner', 'admin'],
   '/working-plan': ['owner', 'admin', 'kitchen', 'bartender', 'waiter', 'receptionist'],

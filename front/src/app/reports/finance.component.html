@@ -1,0 +1,69 @@
+<app-sidebar>
+  <main data-testid="finance" [attr.aria-busy]="busy()">
+    <header><h1>{{ 'FINANCE.TITLE' | translate }}</h1><a routerLink="/reports">{{ 'REPORTS.TITLE' | translate }}</a></header>
+    <form (ngSubmit)="load()">
+      <fieldset [disabled]="busy()">
+        <button type="button" (click)="load(1)">{{ 'REPORTS.PRESET_TODAY' | translate }}</button>
+        <button type="button" (click)="load(7)">{{ 'REPORTS.PRESET_LAST_7_DAYS' | translate }}</button>
+        <label>{{ 'REPORTS.FROM' | translate }}<input type="date" required name="from" [(ngModel)]="from" (ngModelChange)="report.set(null)" /></label>
+        <label>{{ 'REPORTS.TO' | translate }}<input type="date" required name="to" [(ngModel)]="to" (ngModelChange)="report.set(null)" /></label>
+        <select name="location" [(ngModel)]="location" (ngModelChange)="report.set(null)" [attr.aria-label]="'FINANCE.ALL' | translate">
+          <option [ngValue]="null">{{ 'FINANCE.ALL' | translate }}</option>
+          @for (loc of locations; track loc.id) { <option [ngValue]="loc.id">{{ loc.name }}</option> }
+        </select>
+        <button class="apply" type="submit">{{ 'REPORTS.APPLY' | translate }}</button>
+      </fieldset>
+    </form>
+    @if (busy()) { <p role="status">{{ 'REPORTS.LOADING' | translate }}</p> }
+    @if (error()) { <p role="alert">{{ 'FINANCE.ERROR' | translate }}</p> }
+    @if (report(); as r) {
+      <section class="hero">
+        <div>{{ 'FINANCE.NET' | translate }} · {{ r.currency }}<strong data-testid="finance-net">{{ money(r.summary.net) }}</strong></div>
+        <div>{{ 'REPORTS.TOTAL_ORDERS' | translate }}<strong>{{ r.summary.orders }}</strong></div>
+        <div>{{ 'FINANCE.AVG' | translate }}<strong>{{ money(r.summary.average) }}</strong></div>
+        <button type="button" (click)="exportCsv(r)" data-testid="finance-export">{{ 'REPORTS.EXPORT_CSV' | translate }}</button>
+      </section>
+      <p>{{ r.timezone }} · {{ 'FINANCE.BASIS' | translate }}</p>
+      @if (!r.summary.orders) { <p role="status">{{ 'REPORTS.NO_DATA' | translate }}</p> }
+      @if (r.summary.estimated || r.summary.discrepancies || r.summary.unknown_refunds || r.summary.missing_tax) {
+        <p class="warning" role="status">{{ 'FINANCE.REVIEW' | translate }}</p>
+      }
+      <div class="columns">
+        <section>
+          <h2>{{ 'REPORTS.SUMMARY' | translate }}</h2>
+          @for (field of fields; track field[0]) {
+            @if (field[0] !== 'orders' && field[0] !== 'average') {
+              <div class="line"><span>{{ field[1] | translate }}</span><b [attr.data-testid]="'summary-'+field[0]">{{ money(r.summary[field[0]]) }}</b></div>
+            }
+          }
+        </section>
+        <section>
+          <h2>{{ 'FINANCE.METHODS' | translate }}</h2>
+          @for (m of r.methods; track m.name) {
+            <div class="line"><span>{{ m.name }}</span><b>{{ money(m.amount) }}</b></div>
+          }
+          <div class="line"><span>{{ 'FINANCE.OPEN' | translate }}</span><b>{{ money(r.unsettled) }}</b></div>
+          <p>{{ 'FINANCE.PROVIDER' | translate }}</p>
+        </section>
+      </div>
+      <section>
+        <h2>{{ 'REPORTS.DAILY_SALES' | translate }}</h2>
+        <div class="scroll" tabindex="0"><table>
+          <thead><tr><th>{{ 'REPORTS.DATE_RANGE' | translate }}</th><th>{{ 'REPORTS.TOTAL_ORDERS' | translate }}</th>
+            <th>{{ 'FINANCE.SALES' | translate }}</th><th>{{ 'FINANCE.REFUNDS' | translate }}</th><th>{{ 'FINANCE.NET' | translate }}</th></tr></thead>
+          <tbody>@for (d of r.daily; track d.date) {
+            <tr><th scope="row">{{ d.date }}</th><td>{{ d.orders }}</td><td>{{ money(d.sales) }}</td>
+              <td>{{ money(d.refunds) }}</td><td>{{ money(d.net) }}</td></tr>
+          }</tbody>
+        </table></div>
+      </section>
+      @if (r.products.length) {
+        <section><h2>{{ 'FINANCE.TOP' | translate }} · {{ 'REPORTS.QUANTITY' | translate }}</h2>
+          @for (p of r.products; track p.name) {
+            <div class="line"><span>{{ p.name }}</span><meter min="0" [max]="r.products[0].quantity" [value]="p.quantity" [attr.aria-label]="p.name"></meter><b>{{ p.quantity }}</b></div>
+          }
+        </section>
+      }
+    }
+  </main>
+</app-sidebar>

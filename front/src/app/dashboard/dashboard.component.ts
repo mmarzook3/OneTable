@@ -28,6 +28,17 @@ import {
         </div>
 
         <div class="quick-actions">
+          @if (canShowAdminSections()) {
+            <a routerLink="/finance" class="action-card" data-testid="owner-finance">
+              <div class="action-icon">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                  <path d="M4 4v16h16M8 15l4-5 3 2 5-7M16 5h4v4"/>
+                </svg>
+              </div>
+              <span class="action-label">{{ 'FINANCE.TITLE' | translate }}</span>
+              <span class="action-desc">{{ 'FINANCE.NET' | translate }} · {{ 'FINANCE.REFUNDS' | translate }}</span>
+            </a>
+          }
           <button type="button" class="action-card action-card-whats-new" (click)="openChangelog()" data-testid="dashboard-whats-new">
             <div class="action-icon action-icon-whats-new">
               <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
