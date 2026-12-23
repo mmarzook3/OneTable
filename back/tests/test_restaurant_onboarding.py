@@ -121,6 +121,37 @@ class TestRestaurantOnboarding(PgClientTestCase):
         self.session.refresh(tenant)
         self.assertTrue(tenant.ordering_paused)
 
+    def test_launch_catalog_and_location_routing(self):
+        _, tenant, owner = self._provision()
+        owner.must_change_password = False
+        station = models.KitchenStation(tenant_id=tenant.id, name='Room kitchen')
+        catalog = models.ProductCatalog(name='Water')
+        product = models.Product(tenant_id=tenant.id, name='Water', price_cents=200, allergen_reviewed=True)
+        self.session.add_all([owner, station, catalog, product])
+        self.session.flush()
+        item = models.TenantProduct(tenant_id=tenant.id, catalog_id=catalog.id,
+                                    name='Water', price_cents=0, product_id=product.id)
+        location = self.session.exec(select(models.TenantLocation).where(
+            models.TenantLocation.tenant_id == tenant.id)).first()
+        location.kitchen_mode = 'override'
+        location.default_kitchen_station_id = station.id
+        tenant.default_kitchen_station_id = None
+        self.session.add_all([tenant, location, item, models.KitchenDevice(
+            tenant_id=tenant.id, device_key='pilot-fixture', name='Kitchen')])
+        self.session.commit()
+        def checks():
+            return self.client.get('/onboarding/launch', headers=_owner_headers(owner)).json()['checks']
+        result = checks()
+        self.assertFalse(result['prices'])
+        self.assertTrue(result['kitchen'])
+        item.price_cents = 200
+        item.product_id = None
+        self.session.add(item)
+        self.session.commit()
+        result = checks()
+        self.assertTrue(result['prices'])
+        self.assertFalse(result['allergens'])
+
     def test_operator_provisions_one_time_credentials_and_setup_link(self) -> None:
         result, tenant, owner = self._provision()
 
