@@ -4174,6 +4174,11 @@ export class ApiService {
   }
 
   // Reports (sales / revenue analysis)
+  getLaunchChecks() {
+    return this.http.get<{ paused: boolean; checks: Record<string, boolean> }>(
+      `${this.apiUrl}/onboarding/launch`);
+  }
+
   getFinance(params: Record<string, string>): Observable<FinanceReport> {
     return this.http.get<FinanceReport>(`${this.apiUrl}/reports/finance`, { params });
   }

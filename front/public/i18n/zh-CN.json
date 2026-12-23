@@ -1363,6 +1363,27 @@
     "OVERTIME_TITLE": "延长班次",
     "OVERTIME_BODY": "您已连续打卡超过通常的 {{hours}} 小时。若仍在工作，请与负责人确认加班安排，并在结束时下班打卡。"
   },
+  "LAUNCH": {
+    "TITLE": "开业检查表",
+    "PAUSED": "已暂停点单",
+    "NOTE": "显示配置和设备连接情况。营业前请现场验证付款、短信和打印。",
+    "ERROR": "无法加载检查项目。",
+    "OK": "已检查",
+    "CHECK": "待检查",
+    "profile": "邮箱、电话和地址",
+    "hours": "营业时间",
+    "policies": "条款和隐私链接",
+    "prices": "菜单名称和价格",
+    "allergens": "过敏原审核",
+    "staff": "厨房员工账户",
+    "points": "餐桌和房间链接",
+    "plaques": "已分配的标牌",
+    "nfc": "NFC 验证",
+    "stripe": "Stripe 正式密钥和 Webhook",
+    "kitchen": "厨房屏幕在线",
+    "printer": "打印代理在线",
+    "sms": "短信网关配置"
+  },
   "FINANCE": {
     "TITLE": "财务概览",
     "NET": "净收款",

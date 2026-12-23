@@ -1363,6 +1363,27 @@
     "OVERTIME_TITLE": "Torn prolongat",
     "OVERTIME_BODY": "Portes més de {{hours}} hores habituals marcades. Si encara treballes, coordina les hores extres amb el responsable i marca la sortida en acabar."
   },
+  "LAUNCH": {
+    "TITLE": "Llista d’obertura",
+    "PAUSED": "Comandes en pausa",
+    "NOTE": "Configuració i connexions. Comproveu els pagaments, SMS i tiquets presencialment abans d’obrir.",
+    "ERROR": "No s’han pogut carregar les comprovacions.",
+    "OK": "Verificat",
+    "CHECK": "Revisa",
+    "profile": "Correu, telèfon i adreça",
+    "hours": "Horaris",
+    "policies": "Condicions i privacitat",
+    "prices": "Carta i preus",
+    "allergens": "Al·lèrgens",
+    "staff": "Compte de cuina",
+    "points": "Enllaços de taules i habitacions",
+    "plaques": "Plaques assignades",
+    "nfc": "Verificació NFC",
+    "stripe": "Claus Stripe reals i webhook",
+    "kitchen": "Pantalla de cuina en línia",
+    "printer": "Agent d’impressió en línia",
+    "sms": "Passarel·la SMS"
+  },
   "FINANCE": {
     "TITLE": "Resum financer",
     "NET": "Net cobrat",

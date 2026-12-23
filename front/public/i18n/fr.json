@@ -1238,6 +1238,27 @@
     "OVERTIME_TITLE": "Service prolongé",
     "OVERTIME_BODY": "Vous êtes pointé(e) depuis plus de {{hours}} heures (durée habituelle). Si vous travaillez encore, coordonnez les heures supplémentaires avec votre responsable et pointez la sortie en fin de service."
   },
+  "LAUNCH": {
+    "TITLE": "Liste de lancement",
+    "PAUSED": "Commandes suspendues",
+    "NOTE": "Configuration et connexions. Vérifiez sur place les paiements, SMS et tickets avant ouverture.",
+    "ERROR": "Chargement impossible.",
+    "OK": "Vérifié",
+    "CHECK": "À vérifier",
+    "profile": "E-mail, téléphone et adresse",
+    "hours": "Horaires",
+    "policies": "Conditions et confidentialité",
+    "prices": "Carte et prix",
+    "allergens": "Allergènes",
+    "staff": "Compte cuisine",
+    "points": "Liens des tables et chambres",
+    "plaques": "Plaques attribuées",
+    "nfc": "Vérification NFC",
+    "stripe": "Clés Stripe réelles et webhook",
+    "kitchen": "Écran cuisine connecté",
+    "printer": "Agent d’impression connecté",
+    "sms": "Passerelle SMS"
+  },
   "FINANCE": {
     "TITLE": "Bilan financier",
     "NET": "Net encaissé",

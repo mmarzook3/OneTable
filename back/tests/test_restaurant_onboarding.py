@@ -82,6 +82,96 @@ class TestRestaurantOnboarding(PgClientTestCase):
         self.assertIsNotNone(tenant)
         return result, tenant, owner
 
+    def test_launch_checks_are_owner_only_and_do_not_activate_orders(self):
+        _, tenant, owner = self._provision()
+        owner.must_change_password = False
+        tenant.ordering_paused = True
+        self.session.add_all([owner, tenant])
+        self.session.commit()
+        url = '/onboarding/launch'
+        self.assertEqual(self.client.get(url).status_code, 401)
+        result = self.client.get(url, headers=_owner_headers(owner))
+        self.assertEqual(result.status_code, 200, result.text)
+        body = result.json()
+        self.assertTrue(body['paused'])
+        for key in ('stripe','printer','allergens','sms','nfc','staff'):
+            self.assertFalse(body['checks'][key])
+        self.assertNotIn(owner.email, result.text)
+        tenant.ordering_service_hours = None
+        tenant.opening_hours = '{"monday":{"open":"09:00","close":"17:00"}}'
+        self.session.add(tenant)
+        self.session.commit()
+        self.assertTrue(self.client.get(url, headers=_owner_headers(owner)).json()['checks']['hours'])
+        location = self.session.exec(select(models.TenantLocation).where(
+            models.TenantLocation.tenant_id == tenant.id)).first()
+        self.assertIsNotNone(location)
+        location.hours_mode = 'override'
+        location.ordering_hours_override = {}
+        self.session.add(location)
+        self.session.commit()
+        self.assertFalse(self.client.get(url, headers=_owner_headers(owner)).json()['checks']['hours'])
+        location.ordering_hours_override = {'monday': {'open': '12:00', 'close': '17:00'}}
+        self.session.add(location)
+        self.session.commit()
+        self.assertTrue(self.client.get(url, headers=_owner_headers(owner)).json()['checks']['hours'])
+        owner.role = models.UserRole.kitchen
+        self.session.add(owner)
+        self.session.commit()
+        self.assertEqual(self.client.get(url, headers=_owner_headers(owner)).status_code, 403)
+        self.session.refresh(tenant)
+        self.assertTrue(tenant.ordering_paused)
+
+    def test_launch_connect_needs_platform_keys_and_account(self):
+        from unittest.mock import patch
+        from app.settings import settings
+        _, tenant, owner = self._provision()
+        owner.must_change_password = False
+        tenant.stripe_payment_mode = 'connect'
+        self.session.add_all([owner, tenant])
+        self.session.commit()
+        def configured():
+            return self.client.get('/onboarding/launch', headers=_owner_headers(owner)).json()['checks']['stripe']
+        with patch.multiple(settings, stripe_publishable_key='pk_live_fixture',
+                            stripe_secret_key='sk_live_fixture', stripe_guest_webhook_secret='whsec_fixture'):
+            self.assertFalse(configured())
+            tenant.stripe_connected_account_id = 'acct_fixture'
+            self.session.add(tenant)
+            self.session.commit()
+            self.assertTrue(configured())
+            with patch.object(settings, 'stripe_guest_webhook_secret', ''):
+                self.assertFalse(configured())
+
+    def test_launch_catalog_and_location_routing(self):
+        _, tenant, owner = self._provision()
+        owner.must_change_password = False
+        station = models.KitchenStation(tenant_id=tenant.id, name='Room kitchen')
+        catalog = models.ProductCatalog(name='Water')
+        product = models.Product(tenant_id=tenant.id, name='Water', price_cents=200, allergen_reviewed=True)
+        self.session.add_all([owner, station, catalog, product])
+        self.session.flush()
+        item = models.TenantProduct(tenant_id=tenant.id, catalog_id=catalog.id,
+                                    name='Water', price_cents=0, product_id=product.id)
+        location = self.session.exec(select(models.TenantLocation).where(
+            models.TenantLocation.tenant_id == tenant.id)).first()
+        location.kitchen_mode = 'override'
+        location.default_kitchen_station_id = station.id
+        tenant.default_kitchen_station_id = None
+        self.session.add_all([tenant, location, item, models.KitchenDevice(
+            tenant_id=tenant.id, device_key='pilot-fixture', name='Kitchen')])
+        self.session.commit()
+        def checks():
+            return self.client.get('/onboarding/launch', headers=_owner_headers(owner)).json()['checks']
+        result = checks()
+        self.assertFalse(result['prices'])
+        self.assertTrue(result['kitchen'])
+        item.price_cents = 200
+        item.product_id = None
+        self.session.add(item)
+        self.session.commit()
+        result = checks()
+        self.assertTrue(result['prices'])
+        self.assertFalse(result['allergens'])
+
     def test_operator_provisions_one_time_credentials_and_setup_link(self) -> None:
         result, tenant, owner = self._provision()
 
