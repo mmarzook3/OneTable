@@ -91,6 +91,7 @@ def launch_checks(
 ) -> dict:
     """Owner setup evidence only. Do not return staff contacts or payment keys."""
     from .onetable_ordering import latest_kds_pulse_at
+    from .location_service import effective_hours
     from .order_sms import enabled
     from .print_service import agent_to_dict
     from .tenant_payment_credentials import tenant_stripe_webhook_secret
@@ -102,6 +103,10 @@ def launch_checks(
 
     products = rows(models.Product)
     points = [p for p in rows(models.Table) if p.is_ordering_enabled]
+    locations = {loc.id: loc for loc in rows(models.TenantLocation) if loc.is_active}
+    serving = {p.location_id for p in points} or set(locations) or {None}
+    hours = all((lid is None or lid in locations) and
+                effective_hours(t, locations.get(lid), kind='ordering') for lid in serving)
     plaques = session.exec(select(models.SmartPlaque).where(
         models.SmartPlaque.assigned_tenant_id == tid,
         models.SmartPlaque.table_id.in_([p.id for p in points]),
@@ -120,7 +125,7 @@ def launch_checks(
         stripe = False
     return {'paused': t.ordering_paused, 'checks': {
         'profile': bool(t.email and t.phone and t.address),
-        'hours': bool(t.ordering_service_hours),
+        'hours': hours,
         'policies': bool(t.public_terms_of_service_url and t.public_privacy_policy_url),
         'prices': bool(products) and all(p.price_cents > 0 and 'need to verify' not in p.name.lower() for p in products),
         'allergens': bool(products) and all(p.allergen_reviewed for p in products),

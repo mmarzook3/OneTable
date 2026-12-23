@@ -97,6 +97,23 @@ class TestRestaurantOnboarding(PgClientTestCase):
         for key in ('stripe','printer','allergens','sms','nfc','staff'):
             self.assertFalse(body['checks'][key])
         self.assertNotIn(owner.email, result.text)
+        tenant.ordering_service_hours = None
+        tenant.opening_hours = '{"monday":{"open":"09:00","close":"17:00"}}'
+        self.session.add(tenant)
+        self.session.commit()
+        self.assertTrue(self.client.get(url, headers=_owner_headers(owner)).json()['checks']['hours'])
+        location = self.session.exec(select(models.TenantLocation).where(
+            models.TenantLocation.tenant_id == tenant.id)).first()
+        self.assertIsNotNone(location)
+        location.hours_mode = 'override'
+        location.ordering_hours_override = {}
+        self.session.add(location)
+        self.session.commit()
+        self.assertFalse(self.client.get(url, headers=_owner_headers(owner)).json()['checks']['hours'])
+        location.ordering_hours_override = {'monday': {'open': '12:00', 'close': '17:00'}}
+        self.session.add(location)
+        self.session.commit()
+        self.assertTrue(self.client.get(url, headers=_owner_headers(owner)).json()['checks']['hours'])
         owner.role = models.UserRole.kitchen
         self.session.add(owner)
         self.session.commit()
