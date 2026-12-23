@@ -1,10 +1,19 @@
 from datetime import datetime, timezone
 from uuid import uuid4
+from zoneinfo import ZoneInfo
 
 from sqlmodel import select
 from app import models as m
+from app.owner_finance import settlement_day
 from pg_client_mixin import PgClientTestCase
 from test_multi_location_ordering import _headers
+
+
+def test_legacy_midnight_and_explicit_zone():
+    london = ZoneInfo('Europe/London')
+    stamp = datetime(2026, 7, 1, 23)
+    assert settlement_day(stamp, london) == '2026-07-02'
+    assert settlement_day(stamp.replace(tzinfo=london), london) == '2026-07-01'
 
 
 class TestFinance(PgClientTestCase):
@@ -103,3 +112,15 @@ class TestFinance(PgClientTestCase):
         for params in [dict(days=367),dict(from_date='2026-01-02'),dict(from_date='2026-01-02',to_date='2026-01-01')]:
             self.assertEqual(self.client.get(path,headers=_headers(self.owner),params=params).status_code,422)
         self.assertEqual(self.report()['summary']['orders'],0)
+
+    def test_delivery_and_missing_tax(self):
+        order = self.sale(order_channel=m.OrderChannel.satisfecho_delivery, delivery_fee_cents=250)
+        item = self.session.exec(select(m.OrderItem).where(m.OrderItem.order_id == order.id)).one()
+        item.tax_amount_cents = None
+        self.session.add(item)
+        self.session.commit()
+        result = self.report()['summary']
+        self.assertIsNone(result['tax'])
+        self.assertEqual(result['missing_tax'], 1)
+        self.assertEqual(result['delivery'], 250)
+        self.assertEqual(result['net'], 1150)

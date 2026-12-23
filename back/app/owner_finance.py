@@ -10,6 +10,13 @@ from . import models as m
 from .order_discounts import order_level_discount_cents
 
 
+def settlement_day(stamp: datetime, zone: ZoneInfo) -> str:
+    # Legacy TIMESTAMP columns contain UTC values without a timezone marker.
+    if stamp.tzinfo is None:
+        stamp = stamp.replace(tzinfo=timezone.utc)
+    return stamp.astimezone(zone).date().isoformat()
+
+
 def _day():
     return dict(orders=0, sales=0, discounts=0, tips=0, delivery=0, tax=0,
                 collected=0, refunds=0, unknown_refunds=0, missing_tax=0,
@@ -75,7 +82,7 @@ def overview(session: Session, user: m.User, start: date | None, end: date | Non
     for order in orders:
         if order.payment_currency and order.payment_currency.upper() != currency:
             raise HTTPException(409, 'Mixed currencies require reconciliation')
-        day = order.paid_at.astimezone(zone).date().isoformat()
+        day = settlement_day(order.paid_at, zone)
         row = daily[day]
         items = lines[order.id]
         subtotal = sum(i.quantity * i.price_cents for i in items)
