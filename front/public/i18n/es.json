@@ -1238,6 +1238,27 @@
     "OVERTIME_TITLE": "Turno prolongado",
     "OVERTIME_BODY": "Llevas fichado más de las {{hours}} horas habituales. Si sigues trabajando, coordina las horas extra con tu responsable y ficha la salida al terminar."
   },
+  "LAUNCH": {
+    "TITLE": "Lista de apertura",
+    "PAUSED": "Pedidos pausados",
+    "NOTE": "Configuración y conexiones. Compruebe pagos, SMS y tickets en persona antes de abrir.",
+    "ERROR": "No se pudieron cargar las comprobaciones.",
+    "OK": "Verificado",
+    "CHECK": "Revisar",
+    "profile": "Correo, teléfono y dirección",
+    "hours": "Horario",
+    "policies": "Condiciones y privacidad",
+    "prices": "Carta y precios",
+    "allergens": "Alérgenos",
+    "staff": "Cuenta de cocina",
+    "points": "Enlaces de mesas y habitaciones",
+    "plaques": "Placas asignadas",
+    "nfc": "Verificación NFC",
+    "stripe": "Claves Stripe reales y webhook",
+    "kitchen": "Pantalla de cocina en línea",
+    "printer": "Agente de impresión en línea",
+    "sms": "Pasarela SMS"
+  },
   "FINANCE": {
     "TITLE": "Resumen financiero",
     "NET": "Neto cobrado",

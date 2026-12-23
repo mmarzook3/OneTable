@@ -3,6 +3,7 @@ import { RouterLink } from '@angular/router';
 import { CommonModule } from '@angular/common';
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { SidebarComponent } from '../shared/sidebar.component';
+import { LaunchChecklistComponent } from './launch-checklist.component';
 import { TranslateModule } from '@ngx-translate/core';
 import { PermissionService } from '../services/permission.service';
 import {
@@ -15,7 +16,7 @@ import {
 @Component({
   selector: 'app-dashboard',
   standalone: true,
-  imports: [CommonModule, SidebarComponent, RouterLink, TranslateModule],
+  imports: [CommonModule, SidebarComponent, RouterLink, TranslateModule, LaunchChecklistComponent],
   template: `
     <app-sidebar #staffNav>
         <div class="page-header">
@@ -27,6 +28,9 @@ import {
           <p class="welcome-text">{{ 'DASHBOARD.WELCOME_TEXT' | translate }}</p>
         </div>
 
+        @if (user()?.role === 'owner') {
+          <app-launch-checklist />
+        }
         <div class="quick-actions">
           @if (canShowAdminSections()) {
             <a routerLink="/finance" class="action-card" data-testid="owner-finance">

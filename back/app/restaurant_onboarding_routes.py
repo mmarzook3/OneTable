@@ -84,6 +84,58 @@ def _state(
     )
 
 
+@router.get("/launch")
+def launch_checks(
+    owner: Annotated[models.User, Depends(_require_owner)],
+    session: Session = Depends(get_session),
+) -> dict:
+    """Owner setup evidence only. Do not return staff contacts or payment keys."""
+    from .onetable_ordering import latest_kds_pulse_at
+    from .order_sms import enabled
+    from .print_service import agent_to_dict
+    from .tenant_payment_credentials import tenant_stripe_webhook_secret
+
+    t = _tenant_for_owner(session, owner)
+    tid = t.id
+    def rows(model):
+        return session.exec(select(model).where(model.tenant_id == tid)).all()
+
+    products = rows(models.Product)
+    points = [p for p in rows(models.Table) if p.is_ordering_enabled]
+    plaques = session.exec(select(models.SmartPlaque).where(
+        models.SmartPlaque.assigned_tenant_id == tid,
+        models.SmartPlaque.table_id.in_([p.id for p in points]),
+    )).all()
+    seen = [d.last_seen_at for d in rows(models.KitchenDevice) if not d.revoked_at]
+    pulse = latest_kds_pulse_at(tid)
+    if pulse:
+        seen.append(pulse)
+    timeout = max(30, min(900, t.kds_heartbeat_timeout_seconds or 120))
+    now = datetime.now(timezone.utc)
+    try:
+        stripe = bool((t.stripe_publishable_key or '').startswith('pk_live_')
+                      and (tenant_stripe_secret(t) or '').startswith(('sk_live_', 'rk_live_'))
+                      and (tenant_stripe_webhook_secret(t) or '').startswith('whsec_'))
+    except ValueError:
+        stripe = False
+    return {'paused': t.ordering_paused, 'checks': {
+        'profile': bool(t.email and t.phone and t.address),
+        'hours': bool(t.ordering_service_hours),
+        'policies': bool(t.public_terms_of_service_url and t.public_privacy_policy_url),
+        'prices': bool(products) and all(p.price_cents > 0 and 'need to verify' not in p.name.lower() for p in products),
+        'allergens': bool(products) and all(p.allergen_reviewed for p in products),
+        'staff': any(u.role == models.UserRole.kitchen for u in rows(models.User)),
+        'points': bool(points) and all(p.token for p in points),
+        'plaques': bool(points) and len(plaques) == len(points),
+        'nfc': bool(points) and sum(bool(p.nfc_verified_at) for p in plaques) == len(points),
+        'stripe': stripe,
+        'kitchen': bool(t.default_kitchen_station_id) and any(
+            0 <= (now - stamp.astimezone(timezone.utc)).total_seconds() <= timeout for stamp in seen),
+        'printer': any(agent_to_dict(a)['online'] for a in rows(models.PrintAgent)),
+        'sms': t.ordering_mode == 'automatic' and enabled(tid),
+    }}
+
+
 @router.get("/status", response_model=models.RestaurantOnboardingState)
 def onboarding_status(
     owner: Annotated[models.User, Depends(_require_owner)],

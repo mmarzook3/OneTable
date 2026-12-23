@@ -1624,6 +1624,27 @@
     "OVERTIME_TITLE": "Extended shift",
     "OVERTIME_BODY": "You have been clocked in for more than the usual {{hours}} hours. If you are still working, coordinate overtime with your manager and clock out when you finish."
   },
+  "LAUNCH": {
+    "TITLE": "Launch checklist",
+    "PAUSED": "Ordering paused",
+    "NOTE": "These checks show configuration and device connections. Confirm payments, messages and printed tickets in person before opening orders.",
+    "ERROR": "Could not load setup checks.",
+    "OK": "Checked",
+    "CHECK": "Review",
+    "profile": "Business email, phone and address",
+    "hours": "Service hours",
+    "policies": "Terms and privacy links",
+    "prices": "Menu names and prices",
+    "allergens": "Allergen review",
+    "staff": "Kitchen staff account",
+    "points": "Table and room links",
+    "plaques": "Assigned plaques",
+    "nfc": "NFC verification",
+    "stripe": "Live Stripe keys and webhook",
+    "kitchen": "Kitchen display online",
+    "printer": "Printer agent online",
+    "sms": "SMS gateway configuration"
+  },
   "FINANCE": {
     "TITLE": "Financial overview",
     "NET": "Net collected",

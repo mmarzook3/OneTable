@@ -82,6 +82,28 @@ class TestRestaurantOnboarding(PgClientTestCase):
         self.assertIsNotNone(tenant)
         return result, tenant, owner
 
+    def test_launch_checks_are_owner_only_and_do_not_activate_orders(self):
+        _, tenant, owner = self._provision()
+        owner.must_change_password = False
+        tenant.ordering_paused = True
+        self.session.add_all([owner, tenant])
+        self.session.commit()
+        url = '/onboarding/launch'
+        self.assertEqual(self.client.get(url).status_code, 401)
+        result = self.client.get(url, headers=_owner_headers(owner))
+        self.assertEqual(result.status_code, 200, result.text)
+        body = result.json()
+        self.assertTrue(body['paused'])
+        for key in ('stripe','printer','allergens','sms','nfc','staff'):
+            self.assertFalse(body['checks'][key])
+        self.assertNotIn(owner.email, result.text)
+        owner.role = models.UserRole.kitchen
+        self.session.add(owner)
+        self.session.commit()
+        self.assertEqual(self.client.get(url, headers=_owner_headers(owner)).status_code, 403)
+        self.session.refresh(tenant)
+        self.assertTrue(tenant.ordering_paused)
+
     def test_operator_provisions_one_time_credentials_and_setup_link(self) -> None:
         result, tenant, owner = self._provision()
 
