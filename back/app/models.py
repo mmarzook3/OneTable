@@ -2343,6 +2343,8 @@ class OrderItemCreate(SQLModel):
 
 
 class OrderCreate(SQLModel):
+    sms_consent: bool = False
+    sms_phone: str | None = Field(default=None, max_length=32)
     items: list[OrderItemCreate]
     notes: str | None = None
     session_id: str | None = None  # Session identifier for order isolation

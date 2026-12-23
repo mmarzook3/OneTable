@@ -1518,6 +1518,11 @@
     "SELECT_FOR_FACTURA": "Select customer for invoice",
     "BILL_TO": "Bill to"
   },
+  "ORDER_SMS": {
+    "OPT_IN": "Text me when payment is confirmed and when my order is ready for collection",
+    "MOBILE": "UK mobile number",
+    "INVALID": "Enter a valid UK mobile number."
+  },
   "COLLECTION": {
     "POINT": "Collection point",
     "TABLE": "Table service",

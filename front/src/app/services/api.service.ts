@@ -2114,6 +2114,7 @@ export interface PublicDeliveryTrackStatus {
 }
 
 export interface MenuResponse {
+  sms_available?: boolean;
   table_name: string;
   table_id: number;
   tenant_id: number;
@@ -2352,6 +2353,8 @@ export interface OrderItemCreate {
 }
 
 export interface OrderCreate {
+  sms_consent?: boolean;
+  sms_phone?: string;
   items: OrderItemCreate[];
   notes?: string;
   session_id?: string;  // Session identifier for order isolation

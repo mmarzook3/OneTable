@@ -113,6 +113,19 @@ export class MenuComponent implements OnInit, OnDestroy {
   tenantCurrency = signal<string>('£');
   tenantCurrencyCode = signal<string>('GBP');
   immediatePaymentRequired = signal(false);
+  smsAvailable = signal(false);
+  smsConsent = false;
+  smsPhone = '';
+
+  smsInvalid(): boolean {
+    return this.smsAvailable() && this.smsConsent &&
+      !/^(?:0|\+44)7[1-57-9][0-9]{8}$/.test(this.smsPhone.replace(/[ ()-]/g, ''));
+  }
+
+  resetSms(): void {
+    this.smsConsent = false;
+    this.smsPhone = '';
+  }
   tenantPublicBackgroundColor = signal<string | null>(null);
   tenantRevolutConfigured = signal(false);
   tenantHeaderBackgroundFilename = signal<string | null>(null);
@@ -267,6 +280,8 @@ export class MenuComponent implements OnInit, OnDestroy {
       this.stripeConnectedAccountId = null;
       this.pendingOrderIdempotencyKey = null;
       this.checkoutAfterRefresh = null;
+      this.resetSms();
+      this.smsAvailable.set(false);
       this.submitting.set(false);
       this.nameInputValue = '';
       this.orderingPointAssignmentVersion.set(null);
@@ -367,6 +382,7 @@ export class MenuComponent implements OnInit, OnDestroy {
           this.placedOrders.set([]); this.orderHistory.set([]); this.cart.set([]);
           this.customerName.set(''); this.currentPin = ''; this.showNameModal.set(false);
           this.checkoutAfterRefresh = null;
+          this.resetSms();
           this.submitting.set(false);
           this.nameInputValue = '';
         }
@@ -410,6 +426,8 @@ export class MenuComponent implements OnInit, OnDestroy {
         this.tenantCurrencyCode.set(code);
         this.tenantCurrency.set(data.tenant_currency || '£');
         this.immediatePaymentRequired.set(data.tenant_immediate_payment_required || false);
+        this.smsAvailable.set(data.sms_available === true);
+        if (!this.smsAvailable()) this.resetSms();
         this.orderingMode.set(data.ordering_mode || 'activation_pin');
         this.orderingAllowed.set(data.ordering_availability?.allowed !== false);
         this.orderingMessage.set(data.ordering_availability?.customer_message || '');
@@ -1361,7 +1379,7 @@ export class MenuComponent implements OnInit, OnDestroy {
   }
 
   private async doSubmitOrder() {
-    if (this.submitting()) return;
+    if (this.submitting() || this.smsInvalid()) return;
     const myLines = this.cart().filter(item => this.isMyCartItem(item));
     if (myLines.length === 0) {
       alert(this.translate.instant('MENU.PLACE_OWN_ITEMS_ONLY'));
@@ -1402,6 +1420,8 @@ export class MenuComponent implements OnInit, OnDestroy {
     if (!current()) return;
     this.pendingOrderIdempotencyKey ??= this.generateUUID();
     this.api.submitOrder(this.tableToken, {
+      ...(this.smsAvailable() && this.smsConsent
+        ? { sms_consent: true, sms_phone: this.smsPhone.trim() } : {}),
       items,
       notes: this.orderNotes.trim() || undefined,
       session_id: this.sessionId,
@@ -1417,6 +1437,7 @@ export class MenuComponent implements OnInit, OnDestroy {
       next: (response: any) => {
         if (!current()) return;
         const orderId = response.order_id;
+        this.resetSms();
         this.pendingOrderIdempotencyKey = null;
 
         if (response.session_id && response.session_id !== this.sessionId) {

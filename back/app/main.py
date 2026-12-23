@@ -362,7 +362,10 @@ async def _app_lifespan(app: FastAPI):
     app.state.social_publish_task = social_task
     logger.info("Social publish worker started")
 
+    sms_task = asyncio.create_task(order_sms.worker())
     yield
+    sms_task.cancel()
+    await asyncio.gather(sms_task, return_exceptions=True)
 
     stop_soc = getattr(app.state, "social_publish_stop", None)
     task_soc = getattr(app.state, "social_publish_task", None)
@@ -12701,6 +12704,7 @@ def validate_table_token(
 
 
 # ============ PUBLIC MENU ============
+from . import order_sms
 
 
 @app.get("/menu/{table_token}")
@@ -13262,6 +13266,7 @@ def get_menu(
                 or (settings.revolut_merchant_secret and settings.revolut_merchant_secret.strip())
             )
         ),
+        "sms_available": ordering_mode == "automatic" and order_sms.enabled(table.tenant_id),
         "tenant_immediate_payment_required": (
             tenant.immediate_payment_required or ordering_mode == "automatic"
         )
@@ -13925,6 +13930,7 @@ def create_order(
         raise HTTPException(status_code=404, detail="Tenant not found")
     ordering_mode = normalize_ordering_mode(tenant.ordering_mode)
     location, ordering_context = location_svc.location_context(session, table)
+    sms_recipient = order_sms.recipient(order_data, table.tenant_id, ordering_mode)
 
     if (
         order_data.ordering_point_assignment_version is not None
@@ -14412,6 +14418,8 @@ def create_order(
     all_items = session.exec(select(models.OrderItem).where(models.OrderItem.order_id == order.id)).all()
     recompute_order_status_preserving_payment(order, list(all_items))
     logger.debug("Recomputed order status from items: %s", order.status.value)
+    if sms_recipient and is_new_order:
+        order_sms.subscribe(session, order, sms_recipient)
     
     session.commit()
     session.refresh(order)
