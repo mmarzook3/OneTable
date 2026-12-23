@@ -1,5 +1,7 @@
 import json
-import os
+import tempfile
+from pathlib import Path
+from app.settings import Settings
 import uuid
 from datetime import datetime, timezone
 from unittest.mock import patch
@@ -19,9 +21,14 @@ class TestOrderSms(base.TestPublicMenuOrderResponse):
         self.tenant.ordering_paused = False
         self.session.add(self.tenant)
         self.session.commit()
-        env = patch.dict(os.environ, SCANAKI_SMS_TENANT=str(self.tenant.id),
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        config = Path(tmp.name) / 'config.env'
+        values = dict(SCANAKI_SMS_TENANT=str(self.tenant.id),
                          SCANAKI_SMS_URL='https://gateway.invalid', SCANAKI_SMS_USER='fixture',
                          SCANAKI_SMS_PASSWORD='fixture', SCANAKI_SMS_SIM='1')
+        config.write_text(''.join(f'{key}={value}\n' for key, value in values.items()))
+        env = patch.object(order_sms, 'settings', Settings(_env_file=config))
         env.start()
         self.addCleanup(env.stop)
         self.url = '/menu/' + self.table.token + '/order'
@@ -73,9 +80,9 @@ class TestOrderSms(base.TestPublicMenuOrderResponse):
 
     def test_invalid_and_disabled(self):
         self.assertEqual(self.client.post(self.url, json={**self.body,'sms_phone':'123'}).status_code, 422)
-        with patch.dict(os.environ, SCANAKI_SMS_TENANT='999999'):
+        with patch.object(order_sms.settings, 'sms_tenant', '999999'):
             self.assertEqual(self.client.post(self.url, json=self.body).status_code, 409)
-        with patch.dict(os.environ, SCANAKI_SMS_URL='http://gateway.invalid'):
+        with patch.object(order_sms.settings, 'sms_url', 'http://gateway.invalid'):
             self.assertFalse(order_sms.enabled(self.tenant.id))
 
     def test_payment_and_ready_once(self):

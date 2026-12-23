@@ -1,7 +1,6 @@
 """Opt-in notifications for single-session prepaid QR orders."""
 import asyncio
 import logging
-import os
 import re
 from datetime import datetime, timezone
 from urllib.parse import urlsplit
@@ -14,18 +13,24 @@ from sqlmodel import Session, select
 
 from . import models
 from .db import engine
+from .settings import settings
 from .tenant_payment_credentials import encrypt_payment_secret, decrypt_payment_secret
 
 logger = logging.getLogger(__name__)
 
 
 def enabled(tenant_id):
-    url = urlsplit(os.getenv('SCANAKI_SMS_URL', ''))
+    try:
+        url = urlsplit(settings.sms_url)
+        if url.port == 0:
+            return False
+    except ValueError:
+        return False
     return bool(url.scheme == 'https' and url.hostname and not url.username
                 and not url.query and not url.fragment
-                and str(tenant_id) == os.getenv('SCANAKI_SMS_TENANT')
-                and os.getenv('SCANAKI_SMS_USER') and os.getenv('SCANAKI_SMS_PASSWORD')
-                and os.getenv('SCANAKI_SMS_SIM', '1') in ('1', '2'))
+                and str(tenant_id) == settings.sms_tenant
+                and settings.sms_user and settings.sms_password.get_secret_value()
+                and settings.sms_sim in ('1', '2'))
 
 
 def recipient(data, tenant_id, mode):
@@ -115,11 +120,11 @@ def process_one(db=engine, transport=None):
     state = 'uncertain'
     try:
         with httpx.Client(transport=transport, timeout=8, trust_env=False,
-                          auth=(os.environ['SCANAKI_SMS_USER'], os.environ['SCANAKI_SMS_PASSWORD'])) as client:
-            response = client.post(os.environ['SCANAKI_SMS_URL'].rstrip('/')+'/messages', json={
+                          auth=(settings.sms_user, settings.sms_password.get_secret_value())) as client:
+            response = client.post(settings.sms_url.rstrip('/')+'/messages', json={
                 'id': mid, 'phoneNumbers': [decrypt_payment_secret(encrypted)],
                 'textMessage': {'text': message}, 'ttl': ttl,
-                'simNumber': int(os.getenv('SCANAKI_SMS_SIM', '1')), 'withDeliveryReport': True,
+                'simNumber': int(settings.sms_sim), 'withDeliveryReport': True,
             })
             if response.status_code == 429:
                 state = 'waiting'
