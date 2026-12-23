@@ -94,7 +94,7 @@ def launch_checks(
     from .location_service import effective_hours, resolved_kitchen_station_id
     from .order_sms import enabled
     from .print_service import agent_to_dict
-    from .tenant_payment_credentials import tenant_stripe_webhook_secret
+    from .tenant_payment_credentials import stripe_api_options, tenant_stripe_webhook_secret
 
     t = _tenant_for_owner(session, owner)
     tid = t.id
@@ -136,9 +136,15 @@ def launch_checks(
     timeout = max(30, min(900, t.kds_heartbeat_timeout_seconds or 120))
     now = datetime.now(timezone.utc)
     try:
-        stripe = bool((t.stripe_publishable_key or '').startswith('pk_live_')
-                      and (tenant_stripe_secret(t) or '').startswith(('sk_live_', 'rk_live_'))
-                      and (tenant_stripe_webhook_secret(t) or '').startswith('whsec_'))
+        options = stripe_api_options(t)
+        connect = 'stripe_account' in options
+        publishable = settings.stripe_publishable_key if connect else (
+            t.stripe_publishable_key or settings.stripe_publishable_key)
+        webhook = settings.stripe_guest_webhook_secret if connect else (
+            tenant_stripe_webhook_secret(t) or settings.stripe_guest_webhook_secret)
+        stripe = bool((publishable or '').startswith('pk_live_')
+                      and options['api_key'].startswith(('sk_live_', 'rk_live_'))
+                      and (webhook or '').startswith('whsec_'))
     except ValueError:
         stripe = False
     return {'paused': t.ordering_paused, 'checks': {

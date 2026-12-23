@@ -121,6 +121,26 @@ class TestRestaurantOnboarding(PgClientTestCase):
         self.session.refresh(tenant)
         self.assertTrue(tenant.ordering_paused)
 
+    def test_launch_connect_needs_platform_keys_and_account(self):
+        from unittest.mock import patch
+        from app.settings import settings
+        _, tenant, owner = self._provision()
+        owner.must_change_password = False
+        tenant.stripe_payment_mode = 'connect'
+        self.session.add_all([owner, tenant])
+        self.session.commit()
+        def configured():
+            return self.client.get('/onboarding/launch', headers=_owner_headers(owner)).json()['checks']['stripe']
+        with patch.multiple(settings, stripe_publishable_key='pk_live_fixture',
+                            stripe_secret_key='sk_live_fixture', stripe_guest_webhook_secret='whsec_fixture'):
+            self.assertFalse(configured())
+            tenant.stripe_connected_account_id = 'acct_fixture'
+            self.session.add(tenant)
+            self.session.commit()
+            self.assertTrue(configured())
+            with patch.object(settings, 'stripe_guest_webhook_secret', ''):
+                self.assertFalse(configured())
+
     def test_launch_catalog_and_location_routing(self):
         _, tenant, owner = self._provision()
         owner.must_change_password = False
