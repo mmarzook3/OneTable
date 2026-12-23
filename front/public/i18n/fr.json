@@ -1132,6 +1132,11 @@
     "SELECT_FOR_FACTURA": "Choisir le client pour la facture",
     "BILL_TO": "Facturer à"
   },
+  "ORDER_SMS": {
+    "OPT_IN": "Recevoir un SMS à la confirmation du paiement et quand la commande est prête à retirer",
+    "MOBILE": "Mobile britannique",
+    "INVALID": "Saisissez un numéro de mobile britannique valide."
+  },
   "COLLECTION": {
     "POINT": "Point de retrait",
     "TABLE": "Service à table",

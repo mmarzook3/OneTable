@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from pydantic import Field, model_validator
+from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -211,6 +211,11 @@ class Settings(BaseSettings):
 
     # Rate limiting (see ROADMAP.md / satisfecho/pos ROADMAP)
     rate_limit_enabled: bool = Field(default=True, validation_alias="RATE_LIMIT_ENABLED")
+    sms_tenant: str = Field(default="", validation_alias="SCANAKI_SMS_TENANT")
+    sms_url: str = Field(default="", validation_alias="SCANAKI_SMS_URL")
+    sms_user: str = Field(default="", validation_alias="SCANAKI_SMS_USER")
+    sms_password: SecretStr = Field(default=SecretStr(""), validation_alias="SCANAKI_SMS_PASSWORD")
+    sms_sim: str = Field(default="1", validation_alias="SCANAKI_SMS_SIM")
     rate_limit_redis_url: str = Field(
         default="", validation_alias="RATE_LIMIT_REDIS_URL"
     )  # Empty = use REDIS_URL

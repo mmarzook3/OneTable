@@ -607,6 +607,20 @@
         <input id="guest-name" class="name-input" autocomplete="given-name" maxlength="60"
           [(ngModel)]="nameInputValue" [placeholder]="'MENU.ENTER_NAME' | translate" />
       }
+      @if (smsAvailable() && automaticMode()) {
+        <label class="table-confirmation">
+          <input type="checkbox" data-testid="sms-consent" [disabled]="submitting()"
+            [checked]="smsConsent" (change)="smsConsent = $any($event.target).checked; smsPhone = ''" />
+          <span>{{ 'ORDER_SMS.OPT_IN' | translate }}</span>
+        </label>
+        @if (smsConsent) {
+          <label for="order-sms-phone" class="cart-order-notes-label">{{ 'ORDER_SMS.MOBILE' | translate }}</label>
+          <input type="tel" id="order-sms-phone" autocomplete="tel" class="name-input"
+            [disabled]="submitting()" [(ngModel)]="smsPhone" maxlength="32"
+            aria-describedby="order-sms-error" [attr.aria-invalid]="smsInvalid()" />
+          <span id="order-sms-error" role="status">{{ smsInvalid() ? ('ORDER_SMS.INVALID' | translate) : '' }}</span>
+        }
+      }
       <div class="cart-totals">
         <div class="cart-total-row">
           <span>{{ (sharedCartEnabled() ? 'MENU.YOUR_ITEMS_TOTAL' : 'COMMON.TOTAL') | translate }}</span>
@@ -623,7 +637,7 @@
       }
 
       <button class="place-order-btn" (click)="submitOrder()"
-        [disabled]="submitting() || !getTotalItems() || !orderingAllowed() || (automaticMode() && !tableConfirmed())">
+        [disabled]="submitting() || smsInvalid() || !getTotalItems() || !orderingAllowed() || (automaticMode() && !tableConfirmed())">
         @if (submitting()) {
         <span class="btn-loading">
           <span class="spinner-small"></span>

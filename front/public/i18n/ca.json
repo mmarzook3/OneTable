@@ -1257,6 +1257,11 @@
     "SELECT_FOR_FACTURA": "Client per a la factura",
     "BILL_TO": "Facturar a"
   },
+  "ORDER_SMS": {
+    "OPT_IN": "Envia’m un SMS en confirmar el pagament i quan pugui recollir la comanda",
+    "MOBILE": "Mòbil del Regne Unit",
+    "INVALID": "Introdueix un mòbil vàlid del Regne Unit."
+  },
   "COLLECTION": {
     "POINT": "Punt de recollida",
     "TABLE": "Servei a taula",

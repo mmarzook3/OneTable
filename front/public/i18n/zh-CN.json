@@ -1257,6 +1257,11 @@
     "SELECT_FOR_FACTURA": "选择发票客户",
     "BILL_TO": "开票对象"
   },
+  "ORDER_SMS": {
+    "OPT_IN": "付款确认和可以取餐时发短信通知我",
+    "MOBILE": "英国手机号码",
+    "INVALID": "请输入有效的英国手机号码。"
+  },
   "COLLECTION": {
     "POINT": "取餐地点",
     "TABLE": "送至餐桌",

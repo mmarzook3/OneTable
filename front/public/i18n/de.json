@@ -1132,6 +1132,11 @@
     "SELECT_FOR_FACTURA": "Kunde für Rechnung auswählen",
     "BILL_TO": "Rechnungsadresse"
   },
+  "ORDER_SMS": {
+    "OPT_IN": "SMS bei Zahlungsbestätigung und Abholbereitschaft erhalten",
+    "MOBILE": "Britische Mobilnummer",
+    "INVALID": "Bitte eine gültige britische Mobilnummer eingeben."
+  },
   "COLLECTION": {
     "POINT": "Abholort",
     "TABLE": "Tischservice",
