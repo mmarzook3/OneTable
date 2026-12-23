@@ -1556,6 +1556,26 @@
     "OVERTIME_TITLE": "Verlängerte Schicht",
     "OVERTIME_BODY": "Sie sind länger als übliche {{hours}} Stunden eingestochen. Wenn Sie noch arbeiten, stimmen Sie Überstunden mit der Führung ab und stechen Sie aus, wenn Sie fertig sind."
   },
+  "FINANCE": {
+    "TITLE": "Finanzübersicht",
+    "NET": "Netto eingegangen",
+    "AVG": "Ø Verkauf",
+    "SALES": "Artikelumsatz nach Rabatten",
+    "DISCOUNTS": "Rabatte",
+    "TAX": "Erfasste Artikelsteuer",
+    "DELIVERY": "Liefergebühren",
+    "GROSS": "Brutto eingegangen",
+    "REFUNDS": "Bekannte Erstattungen",
+    "METHODS": "Nach Zahlungsart",
+    "OPEN": "Zahlungen auf offene Rechnungen (ausgenommen)",
+    "TOP": "Meistverkaufte Artikel",
+    "ALL": "Alle Standorte",
+    "UNKNOWN": "Nicht verfügbar",
+    "BASIS": "Bezahlte Bestellungen nach lokalem Zahlungsdatum. Erstattungen korrigieren den Verkaufstag. Umsatz und Durchschnitt ohne Trinkgeld und Lieferung. Artikelsteuer vor Bestellrabatt und Erstattung.",
+    "PROVIDER": "Gebühren und Bankauszahlungen nicht verfügbar. Nettobetrag vor Gebühren.",
+    "REVIEW": "Buchungen prüfen. Schätzungen, Abweichungen oder fehlende Steuer- oder Erstattungsdaten.",
+    "ERROR": "Zeitraum (bis 366 Tage) und Währung prüfen und erneut versuchen."
+  },
   "REPORTS": {
     "TITLE": "Umsatz & Einnahmen",
     "SUBTITLE": "Umsatzauswertung aus bezahlten Bestellungen",

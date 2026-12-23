@@ -1238,6 +1238,26 @@
     "OVERTIME_TITLE": "Service prolongé",
     "OVERTIME_BODY": "Vous êtes pointé(e) depuis plus de {{hours}} heures (durée habituelle). Si vous travaillez encore, coordonnez les heures supplémentaires avec votre responsable et pointez la sortie en fin de service."
   },
+  "FINANCE": {
+    "TITLE": "Bilan financier",
+    "NET": "Net encaissé",
+    "AVG": "Vente moyenne",
+    "SALES": "Ventes après remises",
+    "DISCOUNTS": "Remises",
+    "TAX": "Taxes enregistrées sur les articles",
+    "DELIVERY": "Livraison",
+    "GROSS": "Encaissements bruts",
+    "REFUNDS": "Remboursements connus",
+    "METHODS": "Encaissements par moyen",
+    "OPEN": "Paiements de notes ouvertes (exclus)",
+    "TOP": "Meilleures ventes en unités",
+    "ALL": "Tous les sites",
+    "UNKNOWN": "Indisponible",
+    "BASIS": "Commandes soldées par date locale de paiement. Les remboursements corrigent la vente initiale. Ventes et moyenne hors pourboires et livraison. Taxes avant remises globales et remboursements.",
+    "PROVIDER": "Frais et virements bancaires indisponibles. Net avant frais.",
+    "REVIEW": "Vérifiez le registre. Estimations, écarts ou données fiscales ou de remboursement incomplètes.",
+    "ERROR": "Vérifiez les dates (366 jours maximum) et la devise, puis réessayez."
+  },
   "REPORTS": {
     "TITLE": "Ventes et chiffre d'affaires",
     "SUBTITLE": "Analyse du chiffre d'affaires (commandes payées)",

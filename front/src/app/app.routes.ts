@@ -170,6 +170,7 @@ export const routes: Routes = [
   { path: 'inventory', canActivate: [authGuard, adminGuard, uiModuleGuard('inventory')], loadChildren: () => import('./inventory/inventory.routes').then(m => m.INVENTORY_ROUTES) },
 
   // Reports (sales / revenue) - owner & admin
+  { path: 'finance', canActivate: [authGuard, adminGuard], loadComponent: () => import('./reports/finance.component').then(m => m.FinanceComponent) },
   { path: 'reports', canActivate: [authGuard, adminGuard], loadComponent: () => import('./reports/reports.component').then(m => m.ReportsComponent) },
 
   // Working plan (shift schedule) - all staff can add/edit; owner sees '*' when updated by others

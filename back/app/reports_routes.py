@@ -371,6 +371,24 @@ def _build_report_payload(
     }
 
 
+@router.get("/finance")
+@admin_user_limit()
+def owner_finance(
+    request: Request,
+    response: Response,
+    current_user: Annotated[models.User, Depends(require_permission(Permission.REPORT_READ))],
+    session: Session = Depends(get_session),
+    from_date: date | None = None,
+    to_date: date | None = None,
+    location_id: int | None = None,
+    days: int = Query(1, ge=1, le=366),
+) -> dict:
+    from .owner_finance import overview
+
+    response.headers["Cache-Control"] = "private, no-store"
+    return overview(session, current_user, from_date, to_date, location_id, days)
+
+
 @router.get("/sales")
 @admin_user_limit()
 def get_sales_reports(

@@ -1363,6 +1363,26 @@
     "OVERTIME_TITLE": "Torn prolongat",
     "OVERTIME_BODY": "Portes més de {{hours}} hores habituals marcades. Si encara treballes, coordina les hores extres amb el responsable i marca la sortida en acabar."
   },
+  "FINANCE": {
+    "TITLE": "Resum financer",
+    "NET": "Net cobrat",
+    "AVG": "Venda mitjana",
+    "SALES": "Vendes després de descomptes",
+    "DISCOUNTS": "Descomptes",
+    "TAX": "Impost registrat dels articles",
+    "DELIVERY": "Enviament",
+    "GROSS": "Cobrat brut",
+    "REFUNDS": "Reemborsaments coneguts",
+    "METHODS": "Cobraments per mètode",
+    "OPEN": "Pagaments de comptes oberts (exclosos)",
+    "TOP": "Més venuts per unitats",
+    "ALL": "Tots els locals",
+    "UNKNOWN": "No disponible",
+    "BASIS": "Comandes liquidades per data local de pagament. Els reemborsaments ajusten la venda original. Vendes i mitjana sense propines ni enviament. Impostos abans de descomptes de comanda i reemborsaments.",
+    "PROVIDER": "Comissions i transferències no disponibles. Net abans de comissions.",
+    "REVIEW": "Reviseu el registre. Hi ha estimacions, diferències o dades incompletes d’impostos o reemborsaments.",
+    "ERROR": "Comproveu les dates (màxim 366 dies) i la moneda i torneu-ho a provar."
+  },
   "REPORTS": {
     "TITLE": "Vendes i ingressos",
     "SUBTITLE": "Anàlisi d'ingressos de comandes pagades",

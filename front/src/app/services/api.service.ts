@@ -2382,6 +2382,21 @@ export interface OrderHistoryItem {
 }
 
 /** Sales report payload from GET /reports/sales */
+export interface FinanceTotals {
+  orders: number; sales: number; discounts: number; tips: number; delivery: number;
+  tax: number | null; collected: number; refunds: number; net: number | null;
+  average: number; unknown_refunds: number; missing_tax: number; discrepancies: number; estimated: number;
+}
+
+export interface FinanceReport {
+  from_date: string; to_date: string; currency: string; timezone: string;
+  location_id: number | null; locations: {id: number; name: string}[];
+  summary: FinanceTotals; daily: (FinanceTotals & {date: string})[];
+  products: {name: string; quantity: number}[];
+  methods: {name: string; amount: number}[];
+  unsettled: number;
+}
+
 export interface SalesReport {
   from_date: string;
   to_date: string;
@@ -4159,6 +4174,10 @@ export class ApiService {
   }
 
   // Reports (sales / revenue analysis)
+  getFinance(params: Record<string, string>): Observable<FinanceReport> {
+    return this.http.get<FinanceReport>(`${this.apiUrl}/reports/finance`, { params });
+  }
+
   getSalesReports(fromDate: string, toDate: string, locationId?: number | null): Observable<SalesReport> {
     const params: Record<string, string> = { from_date: fromDate, to_date: toDate };
     if (locationId != null) params['location_id'] = String(locationId);

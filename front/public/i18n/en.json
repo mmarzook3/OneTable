@@ -1624,6 +1624,26 @@
     "OVERTIME_TITLE": "Extended shift",
     "OVERTIME_BODY": "You have been clocked in for more than the usual {{hours}} hours. If you are still working, coordinate overtime with your manager and clock out when you finish."
   },
+  "FINANCE": {
+    "TITLE": "Financial overview",
+    "NET": "Net collected",
+    "AVG": "Average sale",
+    "SALES": "Item sales after discounts",
+    "DISCOUNTS": "Discounts",
+    "TAX": "Recorded item tax",
+    "DELIVERY": "Delivery fees",
+    "GROSS": "Gross collected",
+    "REFUNDS": "Known refunds",
+    "METHODS": "Payments by method",
+    "OPEN": "Open bill payments (excluded)",
+    "TOP": "Top items by units sold",
+    "ALL": "All locations",
+    "UNKNOWN": "Unavailable",
+    "BASIS": "Settled orders by local payment date. Refunds adjust the original sale. Sales and averages exclude tips and delivery. Item tax is recorded before order discounts and refunds.",
+    "PROVIDER": "Processor fees and bank payouts are unavailable. Net collected is before processor fees.",
+    "REVIEW": "Check the ledger. Some payments are estimated, differ from the bill, or have incomplete tax or refund records.",
+    "ERROR": "Unable to load finances. Check the dates (up to 366 days) and currency, then try again."
+  },
   "REPORTS": {
     "TITLE": "Sales & Revenue",
     "SUBTITLE": "Revenue analysis from paid orders",

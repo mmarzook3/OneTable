@@ -1238,6 +1238,26 @@
     "OVERTIME_TITLE": "Turno prolongado",
     "OVERTIME_BODY": "Llevas fichado más de las {{hours}} horas habituales. Si sigues trabajando, coordina las horas extra con tu responsable y ficha la salida al terminar."
   },
+  "FINANCE": {
+    "TITLE": "Resumen financiero",
+    "NET": "Neto cobrado",
+    "AVG": "Venta media",
+    "SALES": "Ventas tras descuentos",
+    "DISCOUNTS": "Descuentos",
+    "TAX": "Impuesto registrado en artículos",
+    "DELIVERY": "Gastos de envío",
+    "GROSS": "Cobro bruto",
+    "REFUNDS": "Reembolsos conocidos",
+    "METHODS": "Cobros por método",
+    "OPEN": "Pagos de cuentas abiertas (excluidos)",
+    "TOP": "Más vendidos por unidades",
+    "ALL": "Todos los locales",
+    "UNKNOWN": "No disponible",
+    "BASIS": "Pedidos liquidados por fecha local de pago. Los reembolsos ajustan la venta original. Ventas y media sin propinas ni envío. Impuestos antes de descuentos del pedido y reembolsos.",
+    "PROVIDER": "Comisiones y transferencias bancarias no disponibles. Neto antes de comisiones.",
+    "REVIEW": "Revise el registro. Hay estimaciones, diferencias o datos de impuestos o reembolsos incompletos.",
+    "ERROR": "Compruebe fechas (máximo 366 días) y moneda e inténtelo de nuevo."
+  },
   "REPORTS": {
     "TITLE": "Ventas e ingresos",
     "SUBTITLE": "Análisis de ingresos de pedidos pagados",
