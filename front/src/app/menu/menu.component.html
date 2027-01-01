@@ -362,6 +362,23 @@
     </section>
   </section>
 
+    @if (availableCategories().length > 1 && !selectedCategory() && !searchQuery().trim() && selectedQuickFilter() === 'all') {
+      <section class="discovery" data-testid="category-gallery">
+        @for (category of availableCategories(); track category) {
+          <button type="button" (click)="selectCategory(category)">
+            @if (categoryCovers().get(category); as cover) {
+              <img [src]="cover" alt="" loading="lazy" (error)="$any($event.target).hidden = true" />
+            } @else if (categoryPosition(category); as position) {
+              <span class="pub-cover" [style.background-position]="position" aria-hidden="true"></span>
+            } @else {
+              <span class="letter-cover" aria-hidden="true">{{ category.charAt(0) }}</span>
+            }
+            <span class="discovery-label">{{ category }} <small>{{ categoryProductCount(category) }}</small></span>
+          </button>
+        }
+      </section>
+    }
+
     <!-- Products Grid -->
     <section class="products-section">
       <div class="products-header">
