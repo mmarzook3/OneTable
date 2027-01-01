@@ -7,6 +7,7 @@ import { Subscription, timeout } from 'rxjs';
 import { ApiService, Product, ProductQuestion, OrderItemCreate, OrderHistoryItem, TableCartResponse } from '../services/api.service';
 import { AudioService } from '../services/audio.service';
 import { servingGroups } from './servings';
+import { menuBrand } from '../shared/menu-brand';
 import { environment } from '../../environments/environment';
 import { FocusFirstInputDirective } from '../shared/focus-first-input.directive';
 import { LanguagePickerComponent } from '../shared/language-picker.component';
@@ -163,6 +164,7 @@ export class MenuComponent implements OnInit, OnDestroy {
     this.smsPhone = '';
   }
   tenantPublicBackgroundColor = signal<string | null>(null);
+  heroColor = computed(() => menuBrand(this.tenantPublicBackgroundColor()));
   tenantRevolutConfigured = signal(false);
   tenantHeaderBackgroundFilename = signal<string | null>(null);
   orderingMode = signal<'activation_pin' | 'automatic' | 'menu_only'>('activation_pin');
@@ -430,7 +432,10 @@ export class MenuComponent implements OnInit, OnDestroy {
         }));
         this.products.set(productsWithSource);
         this.tenantName.set(data.tenant_name);
-        this.tableName.set(data.service_point_label || data.table_name);
+        const label = data.service_point_label || data.table_name;
+        this.tableName.set(label === 'Table ' + data.table_name && /\b(table|bench|room)\b/i.test(data.table_name)
+          ? data.table_name : label);
+        this.tenantLogo.set(null);
         this.locationName.set(data.location_name || '');
         this.servicePointType.set(data.service_point_type || 'table');
         this.orderingContextLabel.set(

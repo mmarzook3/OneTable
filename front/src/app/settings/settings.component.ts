@@ -1,6 +1,7 @@
 import { Component, inject, signal, OnInit, OnDestroy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { menuBrand } from '../shared/menu-brand';
 import { ActivatedRoute, Router } from '@angular/router';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import {
@@ -857,6 +858,14 @@ import { MAX_IMAGE_UPLOAD_BYTES, MAX_IMAGE_UPLOAD_MB } from '../shared/image-upl
 
                   <div class="form-group">
                     <label for="public_background_color">{{ 'SETTINGS.PUBLIC_BACKGROUND_COLOR' | translate }}</label>
+                    <div data-testid="menu-brand-preview" [style.background-color]="menuBrand(formData.public_background_color)"
+                         style="padding: 18px; border-radius: 14px; color: white; overflow-wrap: anywhere; margin-block: 12px">
+                      @if (logoPreview() || settings()?.logo_filename) {
+                        <img [src]="getDisplayLogoSrc()" alt="" width="54" height="54" style="object-fit:contain">
+                      }
+                      <div style="font-size:1.5rem;font-weight:700">{{ formData.name }}</div>
+                      <div>{{ formData.description }}</div>
+                    </div>
                     <div class="background-color-row">
                       <input
                         type="color"
@@ -3025,6 +3034,7 @@ import { MAX_IMAGE_UPLOAD_BYTES, MAX_IMAGE_UPLOAD_MB } from '../shared/image-upl
   `]
 })
 export class SettingsComponent implements OnInit, OnDestroy {
+  readonly menuBrand = menuBrand;
   private api = inject(ApiService);
   private router = inject(Router);
   private route = inject(ActivatedRoute);
