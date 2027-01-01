@@ -604,6 +604,7 @@
     "LOGOUT": "Se déconnecter"
   },
   "MENU": {
+    "CHECK_WITH_STAFF": "Demandez au personnel",
     "REPEAT_ITEM": "Vérifier et recommander",
     "EXTRAS": "À découvrir aussi",
     "POPULAR": "Populaire",
