@@ -172,7 +172,7 @@
     <div class="category-scroll-container">
       <button class="category-chip" [class.active]="selectedCategory() === null" (click)="selectCategory(null)">
         <span class="category-label">{{ 'COMMON.ALL' | translate }}</span>
-        <span class="category-count">{{ products().length }}</span>
+        <span class="category-count">{{ menuGroupCount() }}</span>
       </button>
       @for (category of availableCategories(); track category) {
       <button class="category-chip" [class.active]="selectedCategory() === category" (click)="selectCategory(category)">
@@ -383,13 +383,14 @@
     <section class="products-section">
       <div class="products-header">
         <h2 class="section-title">{{ selectedCategory() || ('MENU.TITLE' | translate) }}</h2>
-        <span class="product-count">{{ filteredProducts().length }} {{ 'COMMON.ITEMS' | translate }}</span>
+        <span class="product-count">{{ groups().length }} {{ 'COMMON.ITEMS' | translate }}</span>
       </div>
 
       <div class="products-grid">
-        @for (product of filteredProducts(); track getProductKey(product)) {
+        @for (group of groups(); track getProductKey(group.first)) {
+        @let product = group.first;
         <article class="product-card" data-testid="ordering-product-card" [attr.data-product-name]="product.name"
-          (click)="openProductDetail(product)"
+          (click)="openProductDetail(product, group.options)"
           [class.in-cart]="isProductInMenuCart(product)" [class.just-added]="isProductJustAdded(product)">
           <!-- Product Image -->
           <div class="product-image-container">
@@ -431,12 +432,15 @@
               }
             </div>
             <div class="product-header-row">
-              <h3 class="product-name">{{ product.name }}</h3>
+              <h3 class="product-name">{{ group.name }}</h3>
               <span class="product-price">
                 @if (product.list_price_cents != null && product.list_price_cents > product.price_cents) {
                   <span class="list-price">{{ formatPrice(product.list_price_cents) }}</span>
                 }
                 {{ formatPrice(product.price_cents) }}
+                @if (group.options.length > 1) {
+                  – {{ formatPrice(group.options[group.options.length - 1].price_cents) }}
+                }
                 @if (product.promo_label) {
                   <span class="promo-badge">{{ product.promo_label }}</span>
                 }
@@ -491,7 +495,7 @@
           <button type="button" class="add-to-cart-btn"
             [attr.aria-label]="'Add ' + product.name + ' to order'"
             [disabled]="!orderingAllowed()"
-            (click)="addToCartWithQuestions(product); $event.stopPropagation()">
+            (click)="group.options.length > 1 || product.category === 'Spirits' ? openProductDetail(product, group.options) : addToCartWithQuestions(product); $event.stopPropagation()">
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
               <line x1="12" y1="5" x2="12" y2="19" />
               <line x1="5" y1="12" x2="19" y2="12" />
@@ -732,6 +736,28 @@
 
         <!-- Product Info -->
         <div class="detail-info">
+          @if (servings().length > 1) {
+            <div class="serving-options" role="group" [attr.aria-label]="'MENU.SERVING' | translate">
+              <strong>{{ 'MENU.SERVING' | translate }}</strong>
+              @for (option of servings(); track getProductKey(option)) {
+                <button type="button" [attr.aria-pressed]="option === selectedProduct()"
+                  (click)="selectedProduct.set(option); mixer.set(null)">
+                  <span>{{ option.name }}</span><b>{{ formatPrice(option.price_cents) }}</b>
+                </button>
+              }
+            </div>
+          }
+          @if (mixerOptions().length) {
+            <div class="serving-options">
+              <strong>{{ 'MENU.MIXER' | translate }}</strong>
+              @for (extra of mixerOptions(); track getProductKey(extra)) {
+                <button type="button" [attr.aria-pressed]="mixer() === extra"
+                  (click)="mixer.set(mixer() === extra ? null : extra)">
+                  <span>{{ extra.name }}</span><b>+{{ formatPrice(extra.price_cents) }}</b>
+                </button>
+              }
+            </div>
+          }
           <div class="detail-header">
             <h2 class="detail-name">{{ selectedProduct()!.name }}</h2>
             <span class="detail-price">
@@ -838,7 +864,7 @@
             <line x1="12" y1="5" x2="12" y2="19" />
             <line x1="5" y1="12" x2="19" y2="12" />
           </svg>
-          {{ 'MENU.ADD_TO_CART' | translate }} · {{ formatPrice(selectedProduct()!.price_cents) }}
+          {{ 'MENU.ADD_TO_CART' | translate }} · {{ formatPrice(selectedProduct()!.price_cents + (mixer()?.price_cents || 0)) }}
         </button>
       </div>
     </div>

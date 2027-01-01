@@ -990,6 +990,8 @@
     "GO_DASHBOARD": "Open staff dashboard"
   },
   "MENU": {
+    "MIXER": "Add a mixer (optional)",
+    "SERVING": "Choose a size",
     "PAYMENT_CANCEL_UNCONFIRMED": "Cancellation was not confirmed. Refresh your order or ask staff before paying again.",
     "YOUR_ITEMS_REFUNDED": "A refund was recorded for your items. Please ask staff if you need help.",
     "YOUR_ITEMS_TOTAL": "Your items",

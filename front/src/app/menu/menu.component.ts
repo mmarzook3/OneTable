@@ -6,6 +6,7 @@ import { ActivatedRoute } from '@angular/router';
 import { Subscription, timeout } from 'rxjs';
 import { ApiService, Product, ProductQuestion, OrderItemCreate, OrderHistoryItem, TableCartResponse } from '../services/api.service';
 import { AudioService } from '../services/audio.service';
+import { servingGroups } from './servings';
 import { environment } from '../../environments/environment';
 import { FocusFirstInputDirective } from '../shared/focus-first-input.directive';
 import { LanguagePickerComponent } from '../shared/language-picker.component';
@@ -73,6 +74,15 @@ export class MenuComponent implements OnInit, OnDestroy {
   closedTenantId = signal<number | null>(null);
   products = signal<Product[]>([]);
   filteredProducts = signal<Product[]>([]);
+  groups = computed(() => servingGroups(this.filteredProducts()));
+  menuGroupCount = computed(() => servingGroups(this.products()).length);
+  servings = signal<Product[]>([]);
+  mixer = signal<Product | null>(null);
+  mixerOptions = computed(() => {
+    const item = this.selectedProduct();
+    if (this.sharedCartEnabled() || item?.category !== 'Spirits' || item.questions?.length) return [];
+    return this.products().filter(p => p.category === 'Mixers / Tonics' && !p.questions?.length);
+  });
   selectedCategory = signal<string | null>(null);
   selectedSubcategory = signal<string | null>(null);
   availableCategories = signal<string[]>([]);
@@ -108,7 +118,7 @@ export class MenuComponent implements OnInit, OnDestroy {
   });
   categoryCounts = computed(() => {
     const counts = new Map<string, number>();
-    for (const product of this.products()) {
+    for (const { first: product } of servingGroups(this.products())) {
       if (product.category) counts.set(product.category, (counts.get(product.category) || 0) + 1);
     }
     return counts;
@@ -275,6 +285,7 @@ export class MenuComponent implements OnInit, OnDestroy {
     this.routeSubscription = this.route.params.subscribe(params => {
       const token = String(params['token'] || '');
       if (!token || token === this.tableToken) return;
+      this.closeProductDetail();
       this.closeTrackingSocket();
       ++this.menuRequest; ++this.trackingRequest; ++this.historyRequest;
       this.menuRequestInFlight = false;
@@ -1050,12 +1061,16 @@ export class MenuComponent implements OnInit, OnDestroy {
     this.showDescriptionFor.update(current => current === productId ? null : productId);
   }
 
-  openProductDetail(product: Product) {
+  openProductDetail(product: Product, options: Product[] = [product]) {
+    this.servings.set(options);
+    this.mixer.set(null);
     this.selectedProduct.set(product);
     document.body.style.overflow = 'hidden';
   }
 
   closeProductDetail() {
+    this.servings.set([]);
+    this.mixer.set(null);
     this.selectedProduct.set(null);
     document.body.style.overflow = '';
   }
@@ -1218,8 +1233,10 @@ export class MenuComponent implements OnInit, OnDestroy {
   /** Add to cart from product detail sheet; close detail if no questions. */
   addToCartFromDetail() {
     const product = this.selectedProduct();
-    if (!product) return;
+    if (!product || !this.orderingAllowed()) return;
+    const extra = this.mixer();
     this.addToCartWithQuestions(product);
+    if (extra && this.mixerOptions().includes(extra)) this.addToCart(extra);
     if (!product.questions?.length) {
       this.closeProductDetail();
     }

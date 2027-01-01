@@ -729,6 +729,8 @@
     "GO_DASHBOARD": "Obrir el panell del personal"
   },
   "MENU": {
+    "MIXER": "Afegeix un refresc (opcional)",
+    "SERVING": "Tria la mida",
     "PAYMENT_CANCEL_UNCONFIRMED": "La cancel·lació no està confirmada. Actualitza la comanda o pregunta al personal abans de tornar a pagar.",
     "YOUR_ITEMS_REFUNDED": "S'ha registrat un reemborsament pels teus articles. Si necessites ajuda, demana-la al personal.",
     "YOUR_ITEMS_TOTAL": "Els teus articles",

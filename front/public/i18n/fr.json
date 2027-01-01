@@ -604,6 +604,8 @@
     "LOGOUT": "Se déconnecter"
   },
   "MENU": {
+    "MIXER": "Ajouter un mélangeur (facultatif)",
+    "SERVING": "Choisir une taille",
     "PAYMENT_CANCEL_UNCONFIRMED": "Annulation non confirmée. Actualisez votre commande ou demandez au personnel avant de payer à nouveau.",
     "YOUR_ITEMS_REFUNDED": "Un remboursement a été enregistré pour vos articles. Veuillez demander au personnel si vous avez besoin d'aide.",
     "YOUR_ITEMS_TOTAL": "Vos articles",
