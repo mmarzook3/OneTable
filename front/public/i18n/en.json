@@ -990,6 +990,7 @@
     "GO_DASHBOARD": "Open staff dashboard"
   },
   "MENU": {
+    "ASK_ALLERGENS": "Please ask staff about allergens before ordering.",
     "MIXER": "Add a mixer (optional)",
     "SERVING": "Choose a size",
     "PAYMENT_CANCEL_UNCONFIRMED": "Cancellation was not confirmed. Refresh your order or ask staff before paying again.",

@@ -729,6 +729,7 @@
     "GO_DASHBOARD": "Obrir el panell del personal"
   },
   "MENU": {
+    "ASK_ALLERGENS": "Pregunta al personal pels al·lèrgens abans de demanar.",
     "MIXER": "Afegeix un refresc (opcional)",
     "SERVING": "Tria la mida",
     "PAYMENT_CANCEL_UNCONFIRMED": "La cancel·lació no està confirmada. Actualitza la comanda o pregunta al personal abans de tornar a pagar.",

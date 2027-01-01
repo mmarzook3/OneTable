@@ -1204,6 +1204,21 @@ $cart-expanded-max: 60vh;
 // ============================================
 // PRODUCTS SECTION
 // ============================================
+.product-card.without-photo {
+  grid-template-columns: 1fr;
+  min-height: 0;
+  .product-image-container { display: none; }
+}
+.detail-image-container:has(.detail-image-placeholder) {
+  height: auto; min-height: 0; aspect-ratio: auto;
+  .detail-image-placeholder { display: none; }
+}
+.allergy-link {
+  padding: 6px 0; background: transparent; color: inherit; font: inherit;
+  font-size: .85rem; text-decoration: underline; border: none; cursor: pointer;
+}
+.allergy-notice { background: #fff1d4; color: #71370a; padding: 12px; border-radius: 10px; }
+
 .serving-options {
   display: grid; gap: 8px; margin-bottom: 18px;
   button {

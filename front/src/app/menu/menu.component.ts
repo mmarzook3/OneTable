@@ -1068,6 +1068,11 @@ export class MenuComponent implements OnInit, OnDestroy {
     document.body.style.overflow = 'hidden';
   }
 
+  clearMissingPhoto() {
+    const selected = this.selectedProduct();
+    if (selected) selected.image_filename = undefined;
+  }
+
   closeProductDetail() {
     this.servings.set([]);
     this.mixer.set(null);

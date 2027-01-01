@@ -729,6 +729,7 @@
     "GO_DASHBOARD": "打开员工控制台"
   },
   "MENU": {
+    "ASK_ALLERGENS": "点餐前请向工作人员咨询过敏原。",
     "MIXER": "添加调饮（可选）",
     "SERVING": "选择规格",
     "PAYMENT_CANCEL_UNCONFIRMED": "尚未确认取消。再次付款前，请刷新订单或咨询工作人员。",
