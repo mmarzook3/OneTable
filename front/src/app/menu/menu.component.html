@@ -406,36 +406,20 @@
         @for (group of groups(); track getProductKey(group.first)) {
         @let product = group.first;
         <article class="product-card" data-testid="ordering-product-card" [attr.data-product-name]="product.name"
-          [class.without-photo]="!product.image_filename" tabindex="0"
+          tabindex="0"
           (keydown.enter)="$event.target === $event.currentTarget && openProductDetail(product, group.options)"
           (click)="openProductDetail(product, group.options)"
           [class.in-cart]="isProductInMenuCart(product)" [class.just-added]="isProductJustAdded(product)">
-          <!-- Product Image -->
-          <div class="product-image-container" [hidden]="!product.image_filename">
-            @if (product.image_filename) {
-            <img [src]="getProductImageUrl(product)" class="product-image" alt="{{ guestLabel(product.name) }}" loading="lazy"
-              (error)="product.image_filename = undefined"
-              decoding="async">
-            } @else {
-            <div class="product-image-placeholder">
-              <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1">
-                <rect x="3" y="3" width="18" height="18" rx="2" />
-                <circle cx="8.5" cy="8.5" r="1.5" />
-                <path d="M21 15l-5-5L5 21" />
-              </svg>
-            </div>
-            }
-
-          </div>
-
+          @if (product.image_filename) {
+            <img [src]="getProductImageUrl(product)" class="row-photo" alt="" loading="lazy"
+              (error)="product.image_filename = undefined" decoding="async">
+          } @else if (product.category && categoryPosition(product.category); as art) {
+            <span class="category-art" aria-hidden="true" [style.background-position]="art"></span>
+          }
           <!-- Product Info -->
           <div class="product-info">
             <div class="product-tags" aria-label="{{ 'MENU.PRODUCT_TAGS' | translate }}">
-              @if (!product.image_filename && product.category && categoryPosition(product.category); as art) {
-                <span class="category-art" aria-hidden="true" [style.background-position]="art"></span>
-              }
               @if (product.popular) { <span class="product-tag" data-testid="popular">{{ 'MENU.POPULAR' | translate }}</span> }
-              <span class="product-tag product-tag--category">{{ product.category }}</span>
               @if (product.promo_label) {
               <span class="product-tag product-tag--offer">{{ product.promo_label }}</span>
               }
