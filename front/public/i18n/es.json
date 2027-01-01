@@ -604,6 +604,8 @@
     "LOGOUT": "Cerrar sesión"
   },
   "MENU": {
+    "EXTRAS": "Más del menú",
+    "POPULAR": "Popular",
     "ASK_ALLERGENS": "Consulta al personal sobre alérgenos antes de pedir.",
     "MIXER": "Añade un mezclador (opcional)",
     "SERVING": "Elige tamaño",

@@ -38,6 +38,24 @@ class TestPublicMenuOrderResponse(PgClientTestCase):
         self.session.commit()
         self.session.refresh(self.product)
 
+    def test_popular_requires_five_distinct_paid_non_refunded_orders(self):
+        from datetime import datetime, timezone
+        def popular():
+            menu = self.client.get(f"/menu/{self.table.token}").json()
+            return any(p.get("popular") for p in menu["products"])
+        for i in range(6):
+            order = models.Order(tenant_id=self.tenant.id, table_id=self.table.id,
+                location_id=self.table.location_id, paid_at=datetime.now(timezone.utc),
+                refunded_amount_cents=500 if i == 0 else 0, status=models.OrderStatus.paid)
+            self.session.add(order)
+            self.session.flush()
+            self.session.add(models.OrderItem(order_id=order.id, product_id=self.product.id,
+                product_name=self.product.name, quantity=10, price_cents=500))
+            self.session.commit()
+            if i == 4:
+                self.assertFalse(popular())
+        self.assertTrue(popular())
+
     def test_first_order_created_second_updated_same_order_id(self):
         payload = {
             "items": [{"product_id": self.product.id, "quantity": 1}],

@@ -425,6 +425,7 @@
           <!-- Product Info -->
           <div class="product-info">
             <div class="product-tags" aria-label="{{ 'MENU.PRODUCT_TAGS' | translate }}">
+              @if (product.popular) { <span class="product-tag" data-testid="popular">{{ 'MENU.POPULAR' | translate }}</span> }
               <span class="product-tag product-tag--category">{{ product.category }}</span>
               @if (product.promo_label) {
               <span class="product-tag product-tag--offer">{{ product.promo_label }}</span>
@@ -632,6 +633,16 @@
         }
       </div>
 
+      @if (suggestions().length) {
+        <details class="serving-options" data-testid="extras">
+          <summary>{{ 'MENU.EXTRAS' | translate }}</summary>
+          @for (option of suggestions(); track getProductKey(option.first)) {
+            <button type="button" (click)="openProductDetail(option.first)">
+              <span>{{ option.name }}</span><b>{{ formatPrice(option.first.price_cents) }}</b>
+            </button>
+          }
+        </details>
+      }
       <div class="cart-order-notes">
         <label class="cart-order-notes-label" for="cart-order-notes">{{ 'MENU.ORDER_NOTES' | translate }}</label>
         <textarea id="cart-order-notes" class="cart-comment-input" rows="2" [(ngModel)]="orderNotes"

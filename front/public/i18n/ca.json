@@ -729,6 +729,8 @@
     "GO_DASHBOARD": "Obrir el panell del personal"
   },
   "MENU": {
+    "EXTRAS": "Més de la carta",
+    "POPULAR": "Popular",
     "ASK_ALLERGENS": "Pregunta al personal pels al·lèrgens abans de demanar.",
     "MIXER": "Afegeix un refresc (opcional)",
     "SERVING": "Tria la mida",

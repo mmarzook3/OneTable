@@ -75,6 +75,15 @@ export class MenuComponent implements OnInit, OnDestroy {
   products = signal<Product[]>([]);
   filteredProducts = signal<Product[]>([]);
   groups = computed(() => servingGroups(this.filteredProducts()));
+  suggestions = computed(() => {
+    if (!this.orderingAllowed() || !this.cart().some(item => this.isMyCartItem(item))) return [];
+    const selected = new Set(this.cart().map(item => this.getProductKey(item.product)));
+    return servingGroups(this.products()).filter(group =>
+      group.options.length === 1 && !selected.has(this.getProductKey(group.first)) &&
+      ['snacks', 'pops / cans', 'sides', 'desserts'].includes(group.first.category?.toLowerCase() ?? '') &&
+      group.first.allergen_reviewed && !group.first.name.toLowerCase().includes('need to verify')
+    ).sort((a, b) => Number(!!b.first.popular) - Number(!!a.first.popular)).slice(0, 3);
+  });
   menuGroupCount = computed(() => servingGroups(this.products()).length);
   servings = signal<Product[]>([]);
   mixer = signal<Product | null>(null);
