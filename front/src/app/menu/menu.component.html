@@ -383,7 +383,7 @@
         @for (category of availableCategories(); track category) {
           <button type="button" (click)="selectCategory(category)">
             @if (categoryCovers().get(category); as cover) {
-              <img [src]="cover" alt="" loading="lazy" (error)="$any($event.target).hidden = true" />
+              <img [src]="cover" alt="" loading="lazy" (error)="hidePhoto(cover)" />
             } @else if (categoryPosition(category); as position) {
               <span class="pub-cover" [style.background-position]="position" aria-hidden="true"></span>
             } @else {
@@ -410,9 +410,9 @@
           (keydown.enter)="$event.target === $event.currentTarget && openProductDetail(product, group.options)"
           (click)="openProductDetail(product, group.options)"
           [class.in-cart]="isProductInMenuCart(product)" [class.just-added]="isProductJustAdded(product)">
-          @if (product.image_filename) {
-            <img [src]="getProductImageUrl(product)" class="row-photo" alt="" loading="lazy"
-              (error)="product.image_filename = undefined" decoding="async">
+          @if (groupPhoto(group.options); as photo) {
+            <img [src]="photo" class="row-photo" alt="" loading="lazy"
+              (error)="hidePhoto(photo)" decoding="async">
           } @else if (product.category && categoryPosition(product.category); as art) {
             <span class="category-art" aria-hidden="true" [style.background-position]="art"></span>
           }
@@ -717,7 +717,7 @@
         <span class="handle-bar"></span>
       </div>
 
-      <button class="detail-close-btn" (click)="closeProductDetail()">
+      <button class="detail-close-btn" [attr.aria-label]="'COMMON.CLOSE' | translate" (click)="closeProductDetail()">
         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
           <path d="M18 6L6 18M6 6l12 12" />
         </svg>
@@ -726,19 +726,10 @@
       <div class="detail-content">
         <!-- Hero Image -->
         <div class="detail-image-container">
-          @if (selectedProduct()!.image_filename) {
-          <img [src]="getProductImageUrl(selectedProduct()!)" class="detail-image" alt="{{ guestLabel(selectedProduct()!.name) }}"
-            (error)="clearMissingPhoto()">
-          } @else {
-          <div class="detail-image-placeholder">
-            <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1">
-              <rect x="3" y="3" width="18" height="18" rx="2" />
-              <circle cx="8.5" cy="8.5" r="1.5" />
-              <path d="M21 15l-5-5L5 21" />
-            </svg>
-          </div>
+          @if (getProductImageUrl(selectedProduct()!); as photo) {
+            <img [src]="photo" class="detail-image" [alt]="guestLabel(selectedProduct()!.name)"
+              (error)="hidePhoto(photo)">
           }
-
           <!-- Badges -->
           <div class="detail-badges">
             @if (selectedProduct()!.wine_type) {
@@ -762,12 +753,28 @@
 
         <!-- Product Info -->
         <div class="detail-info">
+          <div class="detail-header">
+            <h2 class="detail-name">{{ guestLabel(selectedProduct()!.name) }}</h2>
+            <span class="detail-price">
+              @if (selectedProduct()!.list_price_cents != null && selectedProduct()!.list_price_cents! > selectedProduct()!.price_cents) {
+                <span class="list-price">{{ formatPrice(selectedProduct()!.list_price_cents!) }}</span>
+              }
+              {{ formatPrice(selectedProduct()!.price_cents) }}
+              @if (selectedProduct()!.promo_label) {
+                <span class="promo-badge">{{ selectedProduct()!.promo_label }}</span>
+              }
+            </span>
+          </div>
+
           @if (servings().length > 1) {
             <div class="serving-options" role="group" [attr.aria-label]="'MENU.SERVING' | translate">
               <strong>{{ 'MENU.SERVING' | translate }}</strong>
               @for (option of servings(); track getProductKey(option)) {
                 <button type="button" [attr.aria-pressed]="option === selectedProduct()"
                   (click)="selectedProduct.set(option); mixer.set(null)">
+                  @if (getProductImageUrl(option); as image) {
+                    <img class="option-photo" [src]="image" alt="" (error)="hidePhoto(image)">
+                  }
                   <span>{{ guestLabel(option.name) }}</span><b>{{ formatPrice(option.price_cents) }}</b>
                 </button>
               }
@@ -784,19 +791,6 @@
               }
             </div>
           }
-          <div class="detail-header">
-            <h2 class="detail-name">{{ guestLabel(selectedProduct()!.name) }}</h2>
-            <span class="detail-price">
-              @if (selectedProduct()!.list_price_cents != null && selectedProduct()!.list_price_cents! > selectedProduct()!.price_cents) {
-                <span class="list-price">{{ formatPrice(selectedProduct()!.list_price_cents!) }}</span>
-              }
-              {{ formatPrice(selectedProduct()!.price_cents) }}
-              @if (selectedProduct()!.promo_label) {
-                <span class="promo-badge">{{ selectedProduct()!.promo_label }}</span>
-              }
-            </span>
-          </div>
-
           <!-- Tags row -->
           @if (selectedProduct()!.vintage || selectedProduct()!.winery || selectedProduct()!.grape_variety ||
           selectedProduct()!.wine_style) {

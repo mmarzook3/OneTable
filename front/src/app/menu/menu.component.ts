@@ -890,13 +890,26 @@ export class MenuComponent implements OnInit, OnDestroy {
     return `https://wa.me/${digits}`;
   }
 
-  getProductImageUrl(product: Product): string | null {
-    if (!product.image_filename || !product.tenant_id) return null;
-    if (product.image_filename.startsWith('providers/')) {
-      return `${environment.apiUrl}/uploads/${product.image_filename}`;
-    } else {
-      return `${environment.apiUrl}/uploads/${product.tenant_id}/products/${product.image_filename}`;
+  private unavailablePhotos = signal(new Set<string>());
+
+  hidePhoto(url: string) {
+    this.unavailablePhotos.update(urls => new Set(urls).add(url));
+  }
+
+  groupPhoto(options: Product[]): string | null {
+    for (const item of options) {
+      const url = this.getProductImageUrl(item);
+      if (url) return url;
     }
+    return null;
+  }
+
+  getProductImageUrl(product: Product): string | null {
+    const file = product.image_filename;
+    if (!file || !product.tenant_id) return null;
+    const path = file.startsWith('providers/') ? file : `${product.tenant_id}/products/${file}`;
+    const url = `${environment.apiUrl}/uploads/${path}`;
+    return this.unavailablePhotos().has(url) ? null : url;
   }
 
   getProductKey(product: Product, customizationAnswers?: Record<string, string | number | string[]>): string {
@@ -1106,11 +1119,6 @@ export class MenuComponent implements OnInit, OnDestroy {
     this.mixer.set(null);
     this.selectedProduct.set(product);
     document.body.style.overflow = 'hidden';
-  }
-
-  clearMissingPhoto() {
-    const selected = this.selectedProduct();
-    if (selected) selected.image_filename = undefined;
   }
 
   closeProductDetail() {
