@@ -723,7 +723,7 @@
         </svg>
       </button>
 
-      <div class="detail-content">
+      <div class="detail-content" #detailPanel>
         <!-- Hero Image -->
         <div class="detail-image-container">
           @if (getProductImageUrl(selectedProduct()!); as photo) {
@@ -766,7 +766,7 @@
             </span>
           </div>
 
-          @if (servings().length > 1) {
+          @if (servings().length > 1 && !choosingMixer()) {
             <div class="serving-options" role="group" [attr.aria-label]="'MENU.SERVING' | translate">
               <strong>{{ 'MENU.SERVING' | translate }}</strong>
               @for (option of servings(); track getProductKey(option)) {
@@ -775,17 +775,25 @@
                   @if (getProductImageUrl(option); as image) {
                     <img class="option-photo" [src]="image" alt="" (error)="hidePhoto(image)">
                   }
-                  <span>{{ guestLabel(option.name) }}</span><b>{{ formatPrice(option.price_cents) }}</b>
+                  <span>{{ servingLabel(option.name) || guestLabel(option.name) }}</span><b>{{ formatPrice(option.price_cents) }}</b>
                 </button>
               }
             </div>
           }
-          @if (mixerOptions().length) {
-            <div class="serving-options">
+          @if (choosingMixer() && mixerOptions().length) {
+            <div class="serving-options" role="group" [attr.aria-label]="'MENU.MIXER' | translate">
               <strong>{{ 'MENU.MIXER' | translate }}</strong>
+              <button type="button" [attr.aria-pressed]="!mixer()" (click)="mixer.set(null)">
+                <span>{{ 'COMMON.NONE' | translate }}</span><b>+{{ formatPrice(0) }}</b>
+              </button>
               @for (extra of mixerOptions(); track getProductKey(extra)) {
                 <button type="button" [attr.aria-pressed]="mixer() === extra"
                   (click)="mixer.set(mixer() === extra ? null : extra)">
+                  @if (getProductImageUrl(extra); as image) {
+                    <img class="option-photo" [src]="image" alt="" (error)="hidePhoto(image)">
+                  } @else {
+                    <span class="category-art" aria-hidden="true" [style.background-position]="categoryPosition(extra.category!)"></span>
+                  }
                   <span>{{ guestLabel(extra.name) }}</span><b>+{{ formatPrice(extra.price_cents) }}</b>
                 </button>
               }
@@ -859,34 +867,47 @@
             <p>{{ selectedProduct()!.ingredients }}</p>
           </div>
           }
-          <div class="detail-section ingredients" data-testid="allergen-info" aria-live="polite">
-            <h4>{{ 'PRODUCTS.ALLERGENS_TITLE' | translate }}</h4>
-            @if (!selectedProduct()!.allergen_reviewed || !selectedProduct()!.allergens?.length) {
+          @for (item of [selectedProduct(), mixer()]; track $index) {
+          @if (item) {
+          <div class="detail-section ingredients" [attr.data-testid]="$first ? 'allergen-info' : 'mixer-allergens'" aria-live="polite">
+            <h4>{{ 'PRODUCTS.ALLERGENS_TITLE' | translate }} @if (mixer()) { · {{ guestLabel(item.name) }} }</h4>
+            @if (!item.allergen_reviewed || !item.allergens?.length) {
               <p class="allergy-notice">{{ 'MENU.ASK_ALLERGENS' | translate }}</p>
             }
-            @if ((selectedProduct()!.allergens?.length || 0) > 0) {
+            @if ((item.allergens?.length || 0) > 0) {
             <div class="product-tags">
-              @for (allergen of selectedProduct()!.allergens || []; track allergen) {
+              @for (allergen of item.allergens || []; track allergen) {
               <span class="product-tag product-tag--offer">{{ ('PRODUCTS.ALLERGEN_' + allergen.toUpperCase()) | translate }}</span>
               }
             </div>
             }
-            @if (selectedProduct()!.allergen_notes) {
-            <p>{{ selectedProduct()!.allergen_notes }}</p>
+            @if (item.allergen_notes) {
+            <p>{{ item.allergen_notes }}</p>
             }
           </div>
+          }
+          }
         </div>
       </div>
 
       <!-- Add to Cart sticky button -->
       <div class="detail-footer">
-        <button class="detail-add-btn" [disabled]="!orderingAllowed()" (click)="addToCartFromDetail()">
+        @if (mixerOptions().length && !choosingMixer()) {
+          <button class="detail-add-btn mixer-next" [disabled]="!orderingAllowed()" (click)="showMixerStep(true, detailPanel)">
+            {{ 'COMMON.NEXT' | translate }} · {{ 'MENU.MIXER' | translate }}
+          </button>
+        } @else {
+        @if (choosingMixer()) {
+          <button class="mixer-back" (click)="showMixerStep(false, detailPanel)">{{ 'COMMON.BACK' | translate }}</button>
+        }
+        <button class="detail-add-btn" aria-live="polite" [disabled]="!orderingAllowed()" (click)="addToCartFromDetail()">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <line x1="12" y1="5" x2="12" y2="19" />
             <line x1="5" y1="12" x2="19" y2="12" />
           </svg>
           {{ 'MENU.ADD_TO_CART' | translate }} · {{ formatPrice(selectedProduct()!.price_cents + (mixer()?.price_cents || 0)) }}
         </button>
+        }
       </div>
     </div>
   </div>
