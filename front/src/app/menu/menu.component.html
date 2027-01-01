@@ -547,7 +547,7 @@
           </svg>
           <span class="cart-count-badge">{{ getTotalItems() }}</span>
         </div>
-        <span class="cart-summary-text">{{ getTotalItems() }} {{ 'COMMON.ITEMS' | translate }}</span>
+        <span class="cart-summary-text">{{ (cartExpanded() ? 'COMMON.CLOSE' : 'MENU.VIEW_CART') | translate }}</span>
       </div>
       <span class="cart-summary-total">{{ formatPrice(getTotal()) }}</span>
       <svg class="cart-chevron" [class.expanded]="cartExpanded()" width="20" height="20" viewBox="0 0 24 24" fill="none"
@@ -560,7 +560,7 @@
     @if (cartExpanded()) {
     <div class="cart-expanded-content">
       <div class="basket-location-context">
-        <span>Ordering for</span>
+        <span>{{ 'MENU.YOUR_ITEMS_TOTAL' | translate }}</span>
         <strong>{{ locationName() || tenantName() }}</strong>
         <small>{{ tableName() }}</small>
       </div>
@@ -657,7 +657,7 @@
 
       @if (automaticMode()) {
       <label class="table-confirmation">
-        <input type="checkbox" [checked]="tableConfirmed()"
+        <input type="checkbox" [checked]="tableConfirmed()" [disabled]="submitting()"
           (change)="tableConfirmed.set($any($event.target).checked)" />
         <span>{{ 'MENU.CONFIRM_TABLE' | translate:{ table: tableName() + (locationName() ? ' (' + locationName() + ')' : '') } }}</span>
       </label>

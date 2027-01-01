@@ -494,6 +494,8 @@ export class MenuComponent implements OnInit, OnDestroy {
 
         if (this.sharedCartEnabled()) {
           this.loadSharedCart();
+        } else if (!this.trackingReady && !this.cart().length) {
+          this.restoreDraft();
         }
 
         this.trackingReady = true;
@@ -1336,6 +1338,46 @@ export class MenuComponent implements OnInit, OnDestroy {
         return next;
       });
     }, 1200);
+  }
+
+  private draftKey(): string {
+    return `scanaki.basket.${this.tableToken}.${this.sessionId}.${this.orderingPointAssignmentVersion()}`;
+  }
+
+  @HostListener('window:pagehide')
+  saveDraft(): void {
+    if (!this.trackingReady || !this.automaticMode() || this.sharedCartEnabled() ||
+        this.submitting() || this.staffAccess || !this.cart().length) return;
+    // Never store notes, phone numbers, checkout credentials or free-text answers.
+    const lines = this.cart().filter(item => this.isMyCartItem(item));
+    if (lines.some(item => item.customization_answers || item.notes) || this.orderNotes.trim()) return;
+    try {
+      sessionStorage.setItem(this.draftKey(), JSON.stringify({
+        expires: Date.now() + 1800000,
+        lines: lines.map(({product,quantity}) => [this.getProductKey(product), quantity, product.price_cents]),
+      }));
+    } catch { /* Browser storage may be unavailable. */ }
+  }
+
+  private restoreDraft(): void {
+    if (!this.automaticMode() || this.staffAccess) return;
+    try {
+      const key = this.draftKey();
+      const raw = sessionStorage.getItem(key);
+      sessionStorage.removeItem(key);
+      if (!raw) return;
+      const draft = JSON.parse(raw);
+      if (!Number.isFinite(draft.expires) || draft.expires <= Date.now() || !Array.isArray(draft.lines)) return;
+      const lines: CartItem[] = [];
+      for (const [id, quantity, price] of draft.lines) {
+        const product = this.products().find(p => this.getProductKey(p) === id);
+        if (!product || product.questions?.length || product.price_cents !== price ||
+            !Number.isSafeInteger(quantity) || quantity < 1 || quantity > 99) return;
+        lines.push({ product, quantity, notes: '', sessionId: this.sessionId });
+      }
+      this.cart.set(lines);
+      this.tableConfirmed.set(false);
+    } catch { /* Discard incomplete drafts. */ }
   }
 
   getTotalItems(): number {
