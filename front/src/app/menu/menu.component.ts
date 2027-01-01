@@ -6,7 +6,7 @@ import { ActivatedRoute } from '@angular/router';
 import { Subscription, timeout } from 'rxjs';
 import { ApiService, Product, ProductQuestion, OrderItemCreate, OrderHistoryItem, TableCartResponse } from '../services/api.service';
 import { AudioService } from '../services/audio.service';
-import { servingGroups } from './servings';
+import { servingGroups, servingLabel } from './servings';
 import { menuBrand } from '../shared/menu-brand';
 import { environment } from '../../environments/environment';
 import { FocusFirstInputDirective } from '../shared/focus-first-input.directive';
@@ -87,6 +87,13 @@ export class MenuComponent implements OnInit, OnDestroy {
   });
   menuGroupCount = computed(() => servingGroups(this.products()).length);
   servings = signal<Product[]>([]);
+  readonly servingLabel = servingLabel;
+  choosingMixer = signal(false);
+  showMixerStep(active: boolean, panel: HTMLElement) {
+    this.choosingMixer.set(active);
+    if (!active) this.mixer.set(null);
+    panel.scrollTop = 0;
+  }
   mixer = signal<Product | null>(null);
   mixerOptions = computed(() => {
     const item = this.selectedProduct();
@@ -1115,6 +1122,7 @@ export class MenuComponent implements OnInit, OnDestroy {
   }
 
   openProductDetail(product: Product, options: Product[] = [product]) {
+    this.choosingMixer.set(false);
     this.servings.set(options);
     this.mixer.set(null);
     this.selectedProduct.set(product);
@@ -1287,7 +1295,7 @@ export class MenuComponent implements OnInit, OnDestroy {
   addToCartFromDetail() {
     const product = this.selectedProduct();
     if (!product || !this.orderingAllowed()) return;
-    const extra = this.mixer();
+    const extra = this.choosingMixer() ? this.mixer() : null;
     this.addToCartWithQuestions(product);
     if (extra && this.mixerOptions().includes(extra)) this.addToCart(extra);
     if (!product.questions?.length) {
