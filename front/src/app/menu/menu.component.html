@@ -358,7 +358,13 @@
               @for (item of past.items; track item.id) {
               <li class="history-item-row">
                 <span class="history-item-qty">{{ item.quantity }}×</span>
-                <span class="history-item-name">{{ item.product_name }}</span>
+                <span class="history-item-name">{{ item.product_name }}
+                  @if (item.product_id && repeatProducts().get(item.product_id); as current) {
+                    <button type="button" class="repeat-item" (click)="openProductDetail(current)">
+                      {{ 'MENU.REPEAT_ITEM' | translate }} · {{ formatPrice(current.price_cents) }}
+                    </button>
+                  }
+                </span>
                 <span class="history-item-price">{{ formatPrice(item.price_cents * item.quantity) }}</span>
               </li>
               }
@@ -537,6 +543,12 @@
       </div>
       }
     </section>
+    <div class="guest-links">
+      <a href="/customer/login" target="_blank" rel="noopener noreferrer">{{ 'CUSTOMER_AUTH.GO_LOGIN' | translate }}</a>
+      @if (loyaltyUrl()) {
+        <a [href]="loyaltyUrl()" target="_blank" rel="noopener noreferrer">{{ 'SETTINGS.LOYALTY_TAB' | translate }}</a>
+      }
+    </div>
   </main>
 
   <!-- Bottom Sheet Cart -->

@@ -110,6 +110,7 @@ class TestMenuOrderHistoryScoping(PgClientTestCase):
         self.assertEqual(r.status_code, 200, r.text)
         ids = {row["id"] for row in r.json()}
         self.assertIn(self.order_a.id, ids)
+        self.assertEqual(r.json()[0]["items"][0]["product_id"], self.product.id)
         self.assertNotIn(self.order_b.id, ids)
         self.assertNotIn(self.order_customer.id, ids)
 

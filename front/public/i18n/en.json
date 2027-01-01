@@ -990,6 +990,7 @@
     "GO_DASHBOARD": "Open staff dashboard"
   },
   "MENU": {
+    "REPEAT_ITEM": "Review & order again",
     "EXTRAS": "More from the menu",
     "POPULAR": "Popular",
     "ASK_ALLERGENS": "Please ask staff about allergens before ordering.",

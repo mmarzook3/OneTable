@@ -185,6 +185,18 @@ export class MenuComponent implements OnInit, OnDestroy {
   placedOrders = signal<PlacedOrder[]>([]);
   trackingStale = signal(false);
   orderHistory = signal<OrderHistoryItem[]>([]);
+  loyaltyUrl = signal('');
+  repeatProducts = computed(() => {
+    const matches = new Map<number, Product | null>();
+    if (!this.trackingStale() && this.orderingAllowed()) {
+      for (const product of this.products()) {
+        const id = product.history_product_id;
+        // A shared base product can have multiple listings. Never guess a variant.
+        if (id) matches.set(id, matches.has(id) ? null : product);
+      }
+    }
+    return matches;
+  });
   expandedHistoryId = signal<number | null>(null);
   showSuccessToast = signal(false);
   lastOrderId = signal(0);
@@ -310,6 +322,7 @@ export class MenuComponent implements OnInit, OnDestroy {
       this.customerName.set(''); this.currentPin = '';
       this.loading.set(true); this.error.set(false); this.tableClosed.set(false);
       this.trackingStale.set(false); this.tableConfirmed.set(false);
+      this.loyaltyUrl.set('');
       this.showPaymentModal.set(false); this.showPaymentOptions.set(false);
       this.processingPayment.set(false); this.paymentRequestSending.set(false);
       this.paymentSuccess.set(false); this.customerItemCheckout.set(false);
@@ -443,6 +456,7 @@ export class MenuComponent implements OnInit, OnDestroy {
         );
         this.orderingPointAssignmentVersion.set(data.ordering_point_assignment_version ?? null);
         this.tenantId = data.tenant_id;
+        this.loyaltyUrl.set(data.loyalty_available ? '/loyalty/' + data.tenant_id : '');
 
         const categories = new Set<string>();
         productsWithSource.forEach((product: Product) => {

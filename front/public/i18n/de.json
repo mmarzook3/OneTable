@@ -604,6 +604,7 @@
     "LOGOUT": "Abmelden"
   },
   "MENU": {
+    "REPEAT_ITEM": "Prüfen und erneut bestellen",
     "EXTRAS": "Mehr aus der Karte",
     "POPULAR": "Beliebt",
     "ASK_ALLERGENS": "Vor der Bestellung bitte das Personal nach Allergenen fragen.",

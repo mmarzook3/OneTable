@@ -31,3 +31,24 @@ Keep the last working version available and stop on a failed deployment.
 
 Venue sign-off remains separate: approved photos, menu and allergens, Stripe,
 SMS phone, physical print/cut, NFC, on-site Wi-Fi and staff rehearsal.
+
+## Home deployment record
+
+Each run below passed before work began on the following phase. Public tests
+kept the venue paused. Browser fixtures covered states requiring live sales
+or changes to restaurant settings.
+
+| Phase | GitHub Actions run | Acceptance evidence |
+| --- | --- | --- |
+| 1 | 53200392947 | Category navigation and search at 390 and 1440 pixels |
+| 2 | 53201708364 | Serving prices and separate mixer lines |
+| 3 | 53203408257 | Missing photos and reviewed and unreviewed allergy information |
+| 4 | 53204809951 | Basket reload, guest checkout and SMS choices with simulated responses |
+| 5 | 53205972630 | Isolated guest tracking, reconnect and collection states |
+| 6 | 53207451217 | Paid-order threshold, extras and 11 database tests |
+| 7 | 53208764297 | Location label, branding fallback and light-colour contrast |
+
+Phase 8 keeps email sign-in optional. Google and Apple sign-in are deferred
+until the owner supplies developer registrations. Show loyalty only for enabled
+programmes. Offer a fresh item review only when one current listing matches the
+historical product. Do not copy past prices, notes or customisations.

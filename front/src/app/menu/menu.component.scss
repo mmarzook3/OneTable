@@ -639,6 +639,24 @@ $cart-expanded-max: 60vh;
   color: var(--color-text-muted);
 }
 
+.guest-links {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 1rem;
+  padding: 1rem;
+}
+
+.guest-links a, .repeat-item {
+  display: block;
+  color: var(--color-text);
+  background: transparent;
+  border: 0;
+  text-decoration: underline;
+  padding: .75rem 0;
+  cursor: pointer;
+}
+
 .history-item-name {
   flex: 1;
   color: var(--color-text);

@@ -1281,6 +1281,7 @@ export interface LoyaltyMembership {
 }
 
 export interface Product {
+  history_product_id?: number | null;
   popular?: boolean;
   id?: number;
   name: string;
@@ -2116,6 +2117,7 @@ export interface PublicDeliveryTrackStatus {
 
 export interface MenuResponse {
   sms_available?: boolean;
+  loyalty_available?: boolean;
   table_name: string;
   table_id: number;
   tenant_id: number;
@@ -2374,7 +2376,7 @@ export interface OrderHistoryItem {
   status: string;
   created_at: string;
   paid_at: string | null;
-  items: { id: number; product_name: string; quantity: number; price_cents: number }[];
+  items: { id: number; product_id?: number; product_name: string; quantity: number; price_cents: number }[];
   total_cents: number;
   location_id?: number | null;
   location_name?: string | null;

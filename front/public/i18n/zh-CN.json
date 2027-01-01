@@ -729,6 +729,7 @@
     "GO_DASHBOARD": "打开员工控制台"
   },
   "MENU": {
+    "REPEAT_ITEM": "查看并再次下单",
     "EXTRAS": "更多菜品",
     "POPULAR": "人气推荐",
     "ASK_ALLERGENS": "点餐前请向工作人员咨询过敏原。",
