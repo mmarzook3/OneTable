@@ -729,6 +729,8 @@
     "GO_DASHBOARD": "打开员工控制台"
   },
   "MENU": {
+    "MIXER": "添加调饮（可选）",
+    "SERVING": "选择规格",
     "PAYMENT_CANCEL_UNCONFIRMED": "尚未确认取消。再次付款前，请刷新订单或咨询工作人员。",
     "YOUR_ITEMS_REFUNDED": "您的餐品有一笔退款记录。如需帮助，请联系工作人员。",
     "YOUR_ITEMS_TOTAL": "您的餐品",

@@ -604,6 +604,8 @@
     "LOGOUT": "Abmelden"
   },
   "MENU": {
+    "MIXER": "Mixer hinzufügen (optional)",
+    "SERVING": "Größe wählen",
     "PAYMENT_CANCEL_UNCONFIRMED": "Die Stornierung wurde nicht bestätigt. Aktualisieren Sie Ihre Bestellung oder fragen Sie das Personal, bevor Sie erneut bezahlen.",
     "YOUR_ITEMS_REFUNDED": "Für Ihre Artikel wurde eine Erstattung erfasst. Bitte wenden Sie sich bei Fragen an das Personal.",
     "YOUR_ITEMS_TOTAL": "Ihre Artikel",

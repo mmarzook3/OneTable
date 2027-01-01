@@ -1204,6 +1204,17 @@ $cart-expanded-max: 60vh;
 // ============================================
 // PRODUCTS SECTION
 // ============================================
+.serving-options {
+  display: grid; gap: 8px; margin-bottom: 18px;
+  button {
+    display: flex; justify-content: space-between; align-items: center;
+    gap: 12px; min-height: 48px; text-align: start; padding: 10px 14px;
+    border: 1px solid var(--ordering-border); border-radius: 12px;
+    background: var(--ordering-surface); font: inherit; color: inherit; cursor: pointer;
+    &[aria-pressed=true] { background: #eaf6ed; color: #174c36; border-color: #237549; }
+  }
+}
+
 .discovery {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(42%, 174px), 1fr));
