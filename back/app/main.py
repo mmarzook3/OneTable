@@ -12927,6 +12927,7 @@ def get_menu(
         # Build product data with detailed wine information
         product_data = {
             "id": tp.id,
+            "history_product_id": tp.product_id,
             "name": tp.name or "",
             "price_cents": tp.price_cents,
             "image_filename": image_filename,
@@ -13162,6 +13163,7 @@ def get_menu(
             continue
         product_data = {
             "id": lp.id,
+            "history_product_id": lp.id,
             "name": lp.name,
             "price_cents": lp.price_cents,
             "description": lp.description,
@@ -13292,6 +13294,7 @@ def get_menu(
             )
         ),
         "sms_available": ordering_mode == "automatic" and order_sms.enabled(table.tenant_id),
+        "loyalty_available": bool(getattr(loyalty_svc.get_program(session, table.tenant_id), "enabled", False)),
         "tenant_immediate_payment_required": (
             tenant.immediate_payment_required or ordering_mode == "automatic"
         )
@@ -13772,6 +13775,7 @@ def get_table_order_history(
             "items": [
                 {
                     "id": item.id,
+                    "product_id": item.product_id,
                     "product_name": item.product_name,
                     "quantity": item.quantity,
                     "price_cents": item.price_cents,

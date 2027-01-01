@@ -604,6 +604,7 @@
     "LOGOUT": "Cerrar sesión"
   },
   "MENU": {
+    "REPEAT_ITEM": "Revisar y volver a pedir",
     "EXTRAS": "Más del menú",
     "POPULAR": "Popular",
     "ASK_ALLERGENS": "Consulta al personal sobre alérgenos antes de pedir.",
