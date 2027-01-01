@@ -1,4 +1,4 @@
-<div class="menu-page" [style.--hero-header-bg]="tenantPublicBackgroundColor() ?? null">
+<div class="menu-page" [style.--hero-header-bg]="heroColor()">
   @if (loading()) {
   <div class="loading-screen">
     <div class="loading-content">
@@ -70,7 +70,7 @@
       <div class="hero-top-row">
         @if (tenantLogo()) {
         <div class="logo-container">
-          <img [src]="getLogoSafeUrl(tenantLogo())" alt="Business Logo" class="tenant-logo" />
+          <img [src]="getLogoSafeUrl(tenantLogo())" alt="" class="tenant-logo" (error)="tenantLogo.set(null)" />
         </div>
         }
       </div>

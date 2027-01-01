@@ -343,7 +343,7 @@ $cart-expanded-max: 60vh;
   text-align: left;
 
   strong { font-size: 0.82rem; }
-  small { color: rgba(255, 255, 255, 0.86); font-size: 0.72rem; }
+  small { color: white; font-size: 0.9rem; }
 }
 
 .restaurant-contact {
@@ -2896,7 +2896,7 @@ $cart-expanded-max: 60vh;
 
   &.has-bg-image .hero-overlay {
     background:
-      linear-gradient(90deg, rgba(15, 15, 14, 0.75), rgba(15, 15, 14, 0.25) 70%),
+      linear-gradient(90deg, rgba(15, 15, 14, 0.78), rgba(15, 15, 14, 0.60) 70%),
       linear-gradient(0deg, rgba(15, 15, 14, 0.5), transparent 60%);
   }
 }
@@ -2957,7 +2957,7 @@ $cart-expanded-max: 60vh;
 .table-pill {
   padding: 0.5rem 0.8rem;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.16);
+  background: rgba(0, 0, 0, 0.20);
 }
 
 .category-nav {
