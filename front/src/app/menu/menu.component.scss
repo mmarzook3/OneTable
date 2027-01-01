@@ -1212,6 +1212,11 @@ $cart-expanded-max: 60vh;
 .detail-image-container:has(.detail-image-placeholder) {
   height: auto; min-height: 0; aspect-ratio: auto;
   .detail-image-placeholder { display: none; }
+  .detail-badges {
+    position: static;
+    padding: var(--space-3);
+    &:empty { display: none; }
+  }
 }
 .allergy-link {
   padding: 6px 0; background: transparent; color: inherit; font: inherit;
