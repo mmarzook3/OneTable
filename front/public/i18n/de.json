@@ -604,6 +604,7 @@
     "LOGOUT": "Abmelden"
   },
   "MENU": {
+    "ASK_ALLERGENS": "Vor der Bestellung bitte das Personal nach Allergenen fragen.",
     "MIXER": "Mixer hinzufügen (optional)",
     "SERVING": "Größe wählen",
     "PAYMENT_CANCEL_UNCONFIRMED": "Die Stornierung wurde nicht bestätigt. Aktualisieren Sie Ihre Bestellung oder fragen Sie das Personal, bevor Sie erneut bezahlen.",

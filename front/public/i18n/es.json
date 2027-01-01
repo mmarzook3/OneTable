@@ -604,6 +604,7 @@
     "LOGOUT": "Cerrar sesión"
   },
   "MENU": {
+    "ASK_ALLERGENS": "Consulta al personal sobre alérgenos antes de pedir.",
     "MIXER": "Añade un mezclador (opcional)",
     "SERVING": "Elige tamaño",
     "PAYMENT_CANCEL_UNCONFIRMED": "No se ha confirmado la cancelación. Actualiza tu pedido o consulta al personal antes de volver a pagar.",

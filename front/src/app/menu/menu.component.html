@@ -390,12 +390,15 @@
         @for (group of groups(); track getProductKey(group.first)) {
         @let product = group.first;
         <article class="product-card" data-testid="ordering-product-card" [attr.data-product-name]="product.name"
+          [class.without-photo]="!product.image_filename" tabindex="0"
+          (keydown.enter)="$event.target === $event.currentTarget && openProductDetail(product, group.options)"
           (click)="openProductDetail(product, group.options)"
           [class.in-cart]="isProductInMenuCart(product)" [class.just-added]="isProductJustAdded(product)">
           <!-- Product Image -->
-          <div class="product-image-container">
+          <div class="product-image-container" [hidden]="!product.image_filename">
             @if (product.image_filename) {
             <img [src]="getProductImageUrl(product)" class="product-image" alt="{{ product.name }}" loading="lazy"
+              (error)="product.image_filename = undefined"
               decoding="async">
             } @else {
             <div class="product-image-placeholder">
@@ -447,6 +450,9 @@
               </span>
             </div>
 
+            <button type="button" class="allergy-link" (click)="openProductDetail(product, group.options); $event.stopPropagation()">
+              {{ 'PRODUCTS.ALLERGENS_TITLE' | translate }}
+            </button>
             <!-- Origin / Winery -->
             @if (product.country || product.region || product.winery) {
             <p class="product-origin">
@@ -702,7 +708,8 @@
         <!-- Hero Image -->
         <div class="detail-image-container">
           @if (selectedProduct()!.image_filename) {
-          <img [src]="getProductImageUrl(selectedProduct()!)" class="detail-image" alt="{{ selectedProduct()!.name }}">
+          <img [src]="getProductImageUrl(selectedProduct()!)" class="detail-image" alt="{{ selectedProduct()!.name }}"
+            (error)="clearMissingPhoto()">
           } @else {
           <div class="detail-image-placeholder">
             <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1">
@@ -839,9 +846,11 @@
             <p>{{ selectedProduct()!.ingredients }}</p>
           </div>
           }
-          @if ((selectedProduct()!.allergens?.length || 0) > 0 || selectedProduct()!.allergen_notes) {
-          <div class="detail-section ingredients">
+          <div class="detail-section ingredients" data-testid="allergen-info" aria-live="polite">
             <h4>{{ 'PRODUCTS.ALLERGENS_TITLE' | translate }}</h4>
+            @if (!selectedProduct()!.allergen_reviewed || !selectedProduct()!.allergens?.length) {
+              <p class="allergy-notice">{{ 'MENU.ASK_ALLERGENS' | translate }}</p>
+            }
             @if ((selectedProduct()!.allergens?.length || 0) > 0) {
             <div class="product-tags">
               @for (allergen of selectedProduct()!.allergens || []; track allergen) {
@@ -853,7 +862,6 @@
             <p>{{ selectedProduct()!.allergen_notes }}</p>
             }
           </div>
-          }
         </div>
       </div>
 
