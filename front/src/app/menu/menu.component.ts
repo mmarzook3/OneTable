@@ -109,6 +109,16 @@ export class MenuComponent implements OnInit, OnDestroy {
     'spirits', 'shots', 'mixers / tonics', 'alcopops', 'pops / cans',
     'draught soft drinks', 'dash', 'snacks'];
 
+  guestDescription(product: Product): string {
+    const text = product.detailed_description || product.description || '';
+    if (!/^Needs venue name confirmation\.?$/i.test(text.trim())) return text;
+    return /\(need to verify\)/i.test(product.name) ? '' : this.translate.instant('MENU.CHECK_WITH_STAFF');
+  }
+
+  guestLabel(name: string): string {
+    return name.replace(/\(need to verify\)/gi, () => '(' + this.translate.instant('MENU.CHECK_WITH_STAFF') + ')');
+  }
+
   categoryPosition(category: string): string | null {
     const index = this.pubCategories.indexOf(category.toLowerCase().trim());
     return index < 0 ? null : `${index % 4 * 100 / 3}% ${Math.floor(index / 4) * 50}%`;

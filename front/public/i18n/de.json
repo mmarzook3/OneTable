@@ -604,6 +604,7 @@
     "LOGOUT": "Abmelden"
   },
   "MENU": {
+    "CHECK_WITH_STAFF": "Beim Personal nachfragen",
     "REPEAT_ITEM": "Prüfen und erneut bestellen",
     "EXTRAS": "Mehr aus der Karte",
     "POPULAR": "Beliebt",

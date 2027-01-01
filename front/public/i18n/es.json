@@ -604,6 +604,7 @@
     "LOGOUT": "Cerrar sesión"
   },
   "MENU": {
+    "CHECK_WITH_STAFF": "Consulta al personal",
     "REPEAT_ITEM": "Revisar y volver a pedir",
     "EXTRAS": "Más del menú",
     "POPULAR": "Popular",

@@ -275,7 +275,7 @@
                 }
               </span>
               <div class="item-name-block">
-                <span class="item-name">{{ item.product.name }}</span>
+                <span class="item-name">{{ guestLabel(item.product.name) }}</span>
                 @if (formatCustomizationSummary(item.customization_answers, item.customization_summary)) {
                 <span class="item-customization">{{ formatCustomizationSummary(item.customization_answers, item.customization_summary) }}</span>
                 }
@@ -358,7 +358,7 @@
               @for (item of past.items; track item.id) {
               <li class="history-item-row">
                 <span class="history-item-qty">{{ item.quantity }}×</span>
-                <span class="history-item-name">{{ item.product_name }}
+                <span class="history-item-name">{{ guestLabel(item.product_name) }}
                   @if (item.product_id && repeatProducts().get(item.product_id); as current) {
                     <button type="button" class="repeat-item" (click)="openProductDetail(current)">
                       {{ 'MENU.REPEAT_ITEM' | translate }} · {{ formatPrice(current.price_cents) }}
@@ -413,7 +413,7 @@
           <!-- Product Image -->
           <div class="product-image-container" [hidden]="!product.image_filename">
             @if (product.image_filename) {
-            <img [src]="getProductImageUrl(product)" class="product-image" alt="{{ product.name }}" loading="lazy"
+            <img [src]="getProductImageUrl(product)" class="product-image" alt="{{ guestLabel(product.name) }}" loading="lazy"
               (error)="product.image_filename = undefined"
               decoding="async">
             } @else {
@@ -431,6 +431,9 @@
           <!-- Product Info -->
           <div class="product-info">
             <div class="product-tags" aria-label="{{ 'MENU.PRODUCT_TAGS' | translate }}">
+              @if (!product.image_filename && product.category && categoryPosition(product.category); as art) {
+                <span class="category-art" aria-hidden="true" [style.background-position]="art"></span>
+              }
               @if (product.popular) { <span class="product-tag" data-testid="popular">{{ 'MENU.POPULAR' | translate }}</span> }
               <span class="product-tag product-tag--category">{{ product.category }}</span>
               @if (product.promo_label) {
@@ -452,7 +455,7 @@
               }
             </div>
             <div class="product-header-row">
-              <h3 class="product-name">{{ group.name }}</h3>
+              <h3 class="product-name">{{ guestLabel(group.name) }}</h3>
               <span class="product-price">
                 @if (product.list_price_cents != null && product.list_price_cents > product.price_cents) {
                   <span class="list-price">{{ formatPrice(product.list_price_cents) }}</span>
@@ -483,10 +486,9 @@
             }
 
             <!-- Short Description (visible by default) -->
-            @if (product.detailed_description || product.description) {
+            @if (guestDescription(product); as description) {
             <p class="product-description">
-              {{ (product.detailed_description || product.description) | slice:0:80 }}@if ((product.detailed_description
-              || product.description)!.length > 80) {…}
+              {{ description | slice:0:80 }}@if (description.length > 80) {…}
             </p>
             }
 
@@ -516,7 +518,7 @@
 
           <!-- Add Button -->
           <button type="button" class="add-to-cart-btn"
-            [attr.aria-label]="'Add ' + product.name + ' to order'"
+            [attr.aria-label]="'Add ' + guestLabel(product.name) + ' to order'"
             [disabled]="!orderingAllowed()"
             (click)="group.options.length > 1 || product.category === 'Spirits' ? openProductDetail(product, group.options) : addToCartWithQuestions(product); $event.stopPropagation()">
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
@@ -595,7 +597,7 @@
         <div class="cart-item-card" [class.just-added]="isCartLineJustAdded(item)" [class.cart-item-other]="!isMyCartItem(item)">
           <div class="cart-item-main">
           <div class="cart-item-info">
-            <span class="cart-item-name">{{ item.product.name }}</span>
+            <span class="cart-item-name">{{ guestLabel(item.product.name) }}</span>
             @if (sharedCartEnabled() && item.customerName) {
             <span class="cart-item-guest">{{ 'MENU.ADDED_BY' | translate:{ name: item.customerName } }}</span>
             } @else if (sharedCartEnabled() && !isMyCartItem(item)) {
@@ -650,7 +652,7 @@
           <summary>{{ 'MENU.EXTRAS' | translate }}</summary>
           @for (option of suggestions(); track getProductKey(option.first)) {
             <button type="button" (click)="openProductDetail(option.first)">
-              <span>{{ option.name }}</span><b>{{ formatPrice(option.first.price_cents) }}</b>
+              <span>{{ guestLabel(option.name) }}</span><b>{{ formatPrice(option.first.price_cents) }}</b>
             </button>
           }
         </details>
@@ -696,6 +698,7 @@
       </label>
       }
 
+    </div>
       <button class="place-order-btn" (click)="submitOrder()"
         [disabled]="submitting() || smsInvalid() || !getTotalItems() || !orderingAllowed() || (automaticMode() && !tableConfirmed())">
         @if (submitting()) {
@@ -707,7 +710,6 @@
         {{ (immediatePaymentRequired() ? 'MENU.CHECKOUT' : placedOrders().length > 0 ? 'MENU.ADD_TO_ORDER' : 'MENU.PLACE_ORDER') | translate }}
         }
       </button>
-    </div>
     }
   </div>
   }
@@ -741,7 +743,7 @@
         <!-- Hero Image -->
         <div class="detail-image-container">
           @if (selectedProduct()!.image_filename) {
-          <img [src]="getProductImageUrl(selectedProduct()!)" class="detail-image" alt="{{ selectedProduct()!.name }}"
+          <img [src]="getProductImageUrl(selectedProduct()!)" class="detail-image" alt="{{ guestLabel(selectedProduct()!.name) }}"
             (error)="clearMissingPhoto()">
           } @else {
           <div class="detail-image-placeholder">
@@ -782,7 +784,7 @@
               @for (option of servings(); track getProductKey(option)) {
                 <button type="button" [attr.aria-pressed]="option === selectedProduct()"
                   (click)="selectedProduct.set(option); mixer.set(null)">
-                  <span>{{ option.name }}</span><b>{{ formatPrice(option.price_cents) }}</b>
+                  <span>{{ guestLabel(option.name) }}</span><b>{{ formatPrice(option.price_cents) }}</b>
                 </button>
               }
             </div>
@@ -793,13 +795,13 @@
               @for (extra of mixerOptions(); track getProductKey(extra)) {
                 <button type="button" [attr.aria-pressed]="mixer() === extra"
                   (click)="mixer.set(mixer() === extra ? null : extra)">
-                  <span>{{ extra.name }}</span><b>+{{ formatPrice(extra.price_cents) }}</b>
+                  <span>{{ guestLabel(extra.name) }}</span><b>+{{ formatPrice(extra.price_cents) }}</b>
                 </button>
               }
             </div>
           }
           <div class="detail-header">
-            <h2 class="detail-name">{{ selectedProduct()!.name }}</h2>
+            <h2 class="detail-name">{{ guestLabel(selectedProduct()!.name) }}</h2>
             <span class="detail-price">
               @if (selectedProduct()!.list_price_cents != null && selectedProduct()!.list_price_cents! > selectedProduct()!.price_cents) {
                 <span class="list-price">{{ formatPrice(selectedProduct()!.list_price_cents!) }}</span>
@@ -843,10 +845,10 @@
           }
 
           <!-- Description -->
-          @if (selectedProduct()!.detailed_description || selectedProduct()!.description) {
+          @if (guestDescription(selectedProduct()!); as description) {
           <div class="detail-section">
             <h4>{{ 'MENU.DESCRIPTION' | translate }}</h4>
-            <p>{{ selectedProduct()!.detailed_description || selectedProduct()!.description }}</p>
+            <p>{{ description }}</p>
           </div>
           }
 
@@ -947,7 +949,7 @@
         <span class="handle-bar"></span>
       </div>
       <div class="modal-content" appFocusFirstInput>
-        <h3 class="modal-title">{{ productToAddWithQuestions()!.name }}</h3>
+        <h3 class="modal-title">{{ guestLabel(productToAddWithQuestions()!.name) }}</h3>
         <p class="modal-subtitle">{{ 'MENU.CUSTOMIZE_OPTIONS' | translate }}</p>
         @for (q of productToAddWithQuestions()!.questions; track q.id) {
         <div class="customization-question">

@@ -729,6 +729,7 @@
     "GO_DASHBOARD": "打开员工控制台"
   },
   "MENU": {
+    "CHECK_WITH_STAFF": "请咨询店员",
     "REPEAT_ITEM": "查看并再次下单",
     "EXTRAS": "更多菜品",
     "POPULAR": "人气推荐",
