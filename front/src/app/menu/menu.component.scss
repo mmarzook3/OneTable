@@ -1204,6 +1204,49 @@ $cart-expanded-max: 60vh;
 // ============================================
 // PRODUCTS SECTION
 // ============================================
+.discovery {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(42%, 174px), 1fr));
+  gap: clamp(10px, 1.5vw, 18px);
+  margin: 0 0 1.5rem;
+  button {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 0;
+    overflow: hidden;
+    border: 1px solid var(--ordering-border);
+    border-radius: 18px;
+    background: var(--ordering-surface);
+    color: inherit;
+    cursor: pointer;
+    font: inherit;
+    text-align: start;
+    &:focus-visible { outline: 3px solid var(--color-primary); outline-offset: 2px; }
+  }
+  img, .pub-cover, .letter-cover { width: 100%; aspect-ratio: 1; object-fit: cover; }
+  .pub-cover { background-image: url('/pub-categories.png'); background-size: 400% 300%; }
+  .letter-cover {
+    display: grid;
+    place-items: center;
+    font: italic 4rem Georgia, serif;
+    color: var(--color-primary);
+    background: radial-gradient(circle at 30% 20%, white, var(--color-primary-light));
+  }
+  .discovery-label {
+    width: 100%;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px;
+    gap: 6px;
+    font-weight: 700;
+    overflow-wrap: anywhere;
+  }
+  small { color: var(--color-text-muted); font-weight: 500; }
+}
+
 .products-section {
   margin-bottom: var(--space-6);
 }

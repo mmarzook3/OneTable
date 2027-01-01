@@ -76,6 +76,23 @@ export class MenuComponent implements OnInit, OnDestroy {
   selectedCategory = signal<string | null>(null);
   selectedSubcategory = signal<string | null>(null);
   availableCategories = signal<string[]>([]);
+  categoryCovers = computed(() => {
+    const covers = new Map<string, string>();
+    for (const product of this.products()) {
+      if (!product.category || covers.has(product.category)) continue;
+      const url = this.getProductImageUrl(product);
+      if (url) covers.set(product.category, url);
+    }
+    return covers;
+  });
+  private readonly pubCategories = ['wine', 'prosecco', 'draughts', 'bottled beer',
+    'spirits', 'shots', 'mixers / tonics', 'alcopops', 'pops / cans',
+    'draught soft drinks', 'dash', 'snacks'];
+
+  categoryPosition(category: string): string | null {
+    const index = this.pubCategories.indexOf(category.toLowerCase().trim());
+    return index < 0 ? null : `${index % 4 * 100 / 3}% ${Math.floor(index / 4) * 50}%`;
+  }
   availableSubcategories = signal<string[]>([]);
   searchQuery = signal('');
   selectedQuickFilter = signal<MenuQuickFilter>('all');
