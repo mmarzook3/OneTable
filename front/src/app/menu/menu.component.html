@@ -217,13 +217,23 @@
       }
       @if (placedOrders().length > 0) {
       <h2 class="customer-orders-heading">{{ 'MENU.CURRENT_ORDER' | translate }}</h2>
-      <!-- Order status bar -->
-      <section class="order-status-bar" aria-label="Order status">
+      <section class="progress-list" [attr.aria-label]="'ORDERS.YOUR_ORDER_STATUS' | translate">
         @for (order of placedOrders(); track order.id) {
-        <div class="order-status-bar-inner">
-          <span class="order-status-bar-dot" [class]="'status-' + getTrackingStatus(order)" aria-hidden="true"></span>
-          <span class="order-status-bar-label">{{ 'ORDERS.YOUR_ORDER_STATUS' | translate }}:</span>
-          <span class="order-status-bar-value" aria-live="polite" [attr.data-testid]="'customer-order-status-' + order.id">{{ trackingLabel(order) | translate }}</span>
+        @let state = getTrackingStatus(order);
+        <div class="progress-ticket" [class.ready-now]="state === 'ready' && !trackingStale()"
+             [class.stale-ticket]="trackingStale()">
+          <div class="progress-meta">
+            <b>{{ 'ORDERS.ORDER_ID' | translate }} {{ order.id }}</b>
+            @if (isOrderPaid(order)) { <span>{{ 'MENU.YOUR_ITEMS_PAID' | translate }}</span> }
+          </div>
+          <strong role="status" [attr.data-testid]="'customer-order-status-' + order.id">{{ trackingLabel(order) | translate }}</strong>
+          @if (!trackingStale() && state !== 'cancelled') {
+            <div class="progress-rail" aria-hidden="true">
+              <i></i><i [class.future]="state === 'pending'"></i>
+              <i [class.future]="state === 'pending' || state === 'preparing'"></i>
+              <i [class.future]="state !== 'completed'"></i>
+            </div>
+          }
         </div>
         }
       </section>

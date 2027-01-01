@@ -1224,6 +1224,21 @@ $cart-expanded-max: 60vh;
 }
 .allergy-notice { background: #fff1d4; color: #71370a; padding: 12px; border-radius: 10px; }
 
+.progress-list { display: grid; gap: 10px; margin-block: 12px; }
+.progress-ticket {
+  padding: 16px; background: var(--ordering-surface); color: var(--color-text);
+  border-radius: 16px; border: 1px solid var(--ordering-border);
+  strong { display: block; font-size: 1.3rem; margin-block: 8px; }
+  &.ready-now { color: white; background: #10583f; }
+  &.stale-ticket { color: #71430d; background: #fff0d0; }
+}
+.progress-meta { display: flex; flex-wrap: wrap; justify-content: space-between; font-size: .9rem; }
+.progress-rail {
+  display: flex; gap: 5px; margin-top: 14px;
+  i { flex: 1; height: 5px; border-radius: 4px; background: currentColor; }
+  .future { opacity: .2; }
+}
+
 .serving-options {
   display: grid; gap: 8px; margin-bottom: 18px;
   button {
