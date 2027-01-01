@@ -604,6 +604,8 @@
     "LOGOUT": "Se déconnecter"
   },
   "MENU": {
+    "EXTRAS": "À découvrir aussi",
+    "POPULAR": "Populaire",
     "ASK_ALLERGENS": "Renseignez-vous sur les allergènes auprès du personnel avant de commander.",
     "MIXER": "Ajouter un mélangeur (facultatif)",
     "SERVING": "Choisir une taille",

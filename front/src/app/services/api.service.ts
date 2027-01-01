@@ -1281,6 +1281,7 @@ export interface LoyaltyMembership {
 }
 
 export interface Product {
+  popular?: boolean;
   id?: number;
   name: string;
   price_cents: number;

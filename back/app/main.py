@@ -13236,6 +13236,31 @@ def get_menu(
             eligible=eligible_promos,
         )
 
+    # Only rank visible, unambiguous product IDs from this venue and location.
+    visible_ids = [p['id'] for p in products_list if p.get('_source') == 'product']
+    if visible_ids:
+        sales = func.count(func.distinct(models.Order.id))
+        popular = set(session.exec(
+            select(models.OrderItem.product_id)
+            .join(models.Order, models.Order.id == models.OrderItem.order_id)
+            .where(models.Order.tenant_id == table.tenant_id,
+                   models.Order.location_id == table.location_id,
+                   models.Order.order_channel == models.OrderChannel.table,
+                   models.Order.deleted_at.is_(None),
+                   models.Order.paid_at >= datetime.now(timezone.utc) - timedelta(days=30),
+                   models.Order.status != models.OrderStatus.cancelled,
+                   models.Order.refunded_amount_cents == 0,
+                   models.OrderItem.product_id.in_(visible_ids),
+                   models.OrderItem.status != models.OrderItemStatus.cancelled,
+                   models.OrderItem.removed_by_customer.is_(False),
+                   models.OrderItem.removed_by_user_id.is_(None))
+            .group_by(models.OrderItem.product_id).having(sales >= 5)
+            .order_by(sales.desc(), models.OrderItem.product_id).limit(3)
+        ).all())
+        for product_data in products_list:
+            if product_data.get('_source') == 'product' and product_data['id'] in popular:
+                product_data['popular'] = True
+
     # Build tenant response data
     tenant_data = {
         "table_name": table.name,

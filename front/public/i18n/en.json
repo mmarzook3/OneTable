@@ -990,6 +990,8 @@
     "GO_DASHBOARD": "Open staff dashboard"
   },
   "MENU": {
+    "EXTRAS": "More from the menu",
+    "POPULAR": "Popular",
     "ASK_ALLERGENS": "Please ask staff about allergens before ordering.",
     "MIXER": "Add a mixer (optional)",
     "SERVING": "Choose a size",

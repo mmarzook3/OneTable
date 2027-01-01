@@ -604,6 +604,8 @@
     "LOGOUT": "Abmelden"
   },
   "MENU": {
+    "EXTRAS": "Mehr aus der Karte",
+    "POPULAR": "Beliebt",
     "ASK_ALLERGENS": "Vor der Bestellung bitte das Personal nach Allergenen fragen.",
     "MIXER": "Mixer hinzufügen (optional)",
     "SERVING": "Größe wählen",
