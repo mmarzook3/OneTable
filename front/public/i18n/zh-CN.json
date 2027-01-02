@@ -729,6 +729,8 @@
     "GO_DASHBOARD": "打开员工控制台"
   },
   "MENU": {
+    "SAVINGS": "已优惠",
+    "PROMO_RETRY": "检查优惠码和购物车，或清除优惠码后重新确认。",
     "SCHEDULE_RESTORED": "已恢复原订单。付款前请核对时间。",
     "SCHEDULE_ENABLE": "允许营业时间内预约下单（未来24小时）",
     "SCHEDULE_START": "开始制作",
@@ -1984,6 +1986,23 @@
     "EXPORT_PVA_EXCEL": "导出对比（Excel）",
     "EXPORT_PVA_FAILED": "无法导出计划与实际打卡。",
     "EXPORT_FAILED": "无法导出排班。"
+  },
+  "PROMO_EDITOR": {
+    "RULES": "所选分类下的所有商品均可享受折扣。组合优惠还需购物车中有另一指定分类的商品。组合优惠和优惠码仅适用于扫码桌边点餐。每件商品仅享受最高折扣，不叠加。",
+    "REQUIRES": "需同时购买的商品分类（可选）",
+    "CODE": "优惠码（可选）",
+    "BANNER": "在扫码菜单上显示优惠名称。请勿在名称中填写优惠码。",
+    "TERMS": "适用条件",
+    "PUBLIC": "菜单横幅",
+    "WITH": "需同时购买此分类的商品",
+    "USE_CODE": "需输入优惠码",
+    "TABLE": "扫码桌边点餐",
+    "DELIVERY": "配送",
+    "MARKETPLACE": "交易平台",
+    "INVALID_CODE": "最多输入 32 个字符，仅限 A–Z、0–9、_ 和 -。",
+    "DISTINCT": "请选择与折扣分类不同的商品分类。",
+    "PRIVATE": "请从公开名称中移除优惠码。",
+    "INVALID_PERCENT": "请输入 1 到 100 之间的整数百分比。"
   },
   "SETTINGS": {
     "TITLE": "设置",

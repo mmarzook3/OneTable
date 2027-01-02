@@ -604,6 +604,8 @@
     "LOGOUT": "Se déconnecter"
   },
   "MENU": {
+    "SAVINGS": "Économie",
+    "PROMO_RETRY": "Vérifiez le code et le panier ou effacez le code et confirmez à nouveau.",
     "SCHEDULE_RESTORED": "Commande récupérée. Vérifiez l’heure avant de payer.",
     "SCHEDULE_ENABLE": "Autoriser les commandes programmées pendant les heures d’ouverture (24 h)",
     "SCHEDULE_START": "Début de préparation",
@@ -1806,6 +1808,23 @@
     "EXPORT_PVA_EXCEL": "Exporter la comparaison (Excel)",
     "EXPORT_PVA_FAILED": "Impossible d’exporter prévu vs pointé.",
     "EXPORT_FAILED": "Impossible d’exporter le planning."
+  },
+  "PROMO_EDITOR": {
+    "RULES": "La remise concerne tous les articles de la catégorie choisie. Une offre combinée exige aussi un article de l’autre catégorie. Les offres combinées et les codes s’appliquent uniquement aux commandes par QR à table. Seule la remise la plus élevée par article s’applique.",
+    "REQUIRES": "Catégorie supplémentaire requise (facultatif)",
+    "CODE": "Code (facultatif)",
+    "BANNER": "Afficher le nom de la promotion sur le menu QR. Ne pas inclure de code dans le nom.",
+    "TERMS": "Conditions",
+    "PUBLIC": "Bannière du menu",
+    "WITH": "Nécessite un article de",
+    "USE_CODE": "Code requis",
+    "TABLE": "QR / Table",
+    "DELIVERY": "Livraison",
+    "MARKETPLACE": "Place de marché",
+    "INVALID_CODE": "Utilisez jusqu’à 32 caractères parmi A–Z, 0–9, _ et -.",
+    "DISTINCT": "Choisissez une autre catégorie pour l’article requis.",
+    "PRIVATE": "Retirez le code du nom public.",
+    "INVALID_PERCENT": "Saisissez un pourcentage entier entre 1 et 100."
   },
   "SETTINGS": {
     "TITLE": "Paramètres",

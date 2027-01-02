@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from datetime import datetime, time, timezone
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -126,7 +127,7 @@ def list_enabled_promos(session: Session, tenant_id: int) -> list[models.PricePr
     )
 
 
-def eligible_promos(
+def _active_promos(
     session: Session,
     *,
     tenant_id: int,
@@ -145,6 +146,67 @@ def eligible_promos(
             continue
         out.append(promo)
     return out
+
+
+def eligible_promos(
+    session: Session,
+    *,
+    tenant_id: int,
+    channel: str | None = None,
+    now_utc: datetime | None = None,
+) -> list[models.PricePromotion]:
+    """Only unconditional offers are safe without a QR checkout basket."""
+    return [
+        p for p in _active_promos(session, tenant_id=tenant_id, channel=channel, now_utc=now_utc)
+        if not p.code and not p.requires_category
+    ]
+
+
+def _normalize_code(value: str, *, status_code: int) -> str:
+    value = value.strip()
+    if not re.fullmatch(r"[a-zA-Z0-9_-]{1,32}", value):
+        raise HTTPException(status_code=status_code, detail="Invalid promotion code")
+    return value.upper()
+
+
+def checkout_promos(
+    session: Session, *, tenant_id: int, categories: set[str], code: str | None
+) -> list[models.PricePromotion]:
+    """Resolve basket conditions for automatic QR table checkout only."""
+    supplied = _normalize_code(code, status_code=422) if code is not None else None
+    basket = {_normalize_category(c) for c in categories}
+    eligible = []
+    for promo in _active_promos(session, tenant_id=tenant_id, channel=models.OrderChannel.table.value):
+        target = _normalize_category(promo.category)
+        if target not in basket or (promo.code and promo.code != supplied):
+            continue
+        if promo.requires_category:
+            required = _normalize_category(promo.requires_category)
+            if not required or required == target or required not in basket:
+                continue
+        eligible.append(promo)
+
+    if supplied and not any(
+        (winner := pick_best_percent_promo(eligible, product_category=category))
+        and winner.code == supplied
+        for category in basket
+    ):
+        raise HTTPException(status_code=422, detail="Promotion code does not apply")
+    return eligible
+
+
+def public_banners(session: Session, tenant_id: int) -> list[dict[str, Any]]:
+    return [
+        {
+            "name": p.name,
+            "category": p.category,
+            "requires_category": p.requires_category,
+            "percent_off": p.percent_off,
+            "code_required": bool(p.code),
+        }
+        for p in _active_promos(session, tenant_id=tenant_id, channel=models.OrderChannel.table.value)
+        if p.show_banner
+    ]
 
 
 def pick_best_percent_promo(
@@ -199,6 +261,8 @@ def resolve_line_price(
     promos = eligible if eligible is not None else eligible_promos(
         session, tenant_id=tenant_id, channel=channel, now_utc=now_utc
     )
+    if channel is not None and channel.strip().lower() != models.OrderChannel.table.value:
+        promos = [p for p in promos if not p.code and not p.requires_category]
     best = pick_best_percent_promo(promos, product_category=product_category)
     if best is None:
         return {
@@ -261,6 +325,9 @@ def promo_to_dict(promo: models.PricePromotion) -> dict[str, Any]:
         "percent_off": promo.percent_off,
         "category": promo.category,
         "channels": promo.channels,
+        "code": promo.code,
+        "requires_category": promo.requires_category,
+        "show_banner": bool(promo.show_banner),
         "starts_at": promo.starts_at.isoformat() if promo.starts_at else None,
         "ends_at": promo.ends_at.isoformat() if promo.ends_at else None,
         "days_of_week": promo.days_of_week,
@@ -346,6 +413,25 @@ def validate_and_apply_body(
                     )
                 cleaned.append(v)
             promo.channels = cleaned or None
+
+    if creating or "code" in body.model_fields_set:
+        promo.code = _normalize_code(body.code, status_code=400) if body.code is not None else None
+    if creating or "requires_category" in body.model_fields_set:
+        required = body.requires_category
+        if required is not None:
+            required = required.strip()
+            if not 1 <= len(required) <= 120:
+                raise HTTPException(status_code=400, detail="Invalid requires_category")
+        promo.requires_category = required
+    if promo.requires_category and _categories_match(promo.category, promo.requires_category):
+        raise HTTPException(status_code=400, detail="requires_category must differ from category")
+    if (promo.code or promo.requires_category) and promo.channels:
+        if any(c != models.OrderChannel.table.value for c in promo.channels):
+            raise HTTPException(status_code=400, detail="Conditional promotions are table only")
+    if creating or "show_banner" in body.model_fields_set:
+        promo.show_banner = bool(body.show_banner)
+    if promo.code and promo.code in promo.name.upper():
+        raise HTTPException(400, "Keep the code out of the public promotion name")
 
     if creating or (isinstance(body, models.PricePromotionUpdate) and "starts_at" in body.model_fields_set):
         promo.starts_at = _parse_optional_dt(getattr(body, "starts_at", None))

@@ -1511,6 +1511,9 @@ class PricePromotion(TenantMixin, table=True):
 
     id: int | None = Field(default=None, primary_key=True)
     name: str = Field(max_length=120)
+    code: str | None = Field(default=None, max_length=32)
+    requires_category: str | None = Field(default=None, max_length=120)
+    show_banner: bool = False
     promo_type: str = Field(default="percent_off_category", max_length=32)
     percent_off: int = Field(ge=1, le=100)
     category: str = Field(max_length=120)
@@ -2174,6 +2177,9 @@ class PricePromotionCreate(SQLModel):
     """Staff create body for a price promotion (#322)."""
 
     name: str = Field(max_length=120)
+    code: str | None = Field(default=None, max_length=32)
+    requires_category: str | None = Field(default=None, max_length=120)
+    show_banner: bool = False
     promo_type: str = Field(default="percent_off_category", max_length=32)
     percent_off: int = Field(ge=1, le=100)
     category: str = Field(max_length=120)
@@ -2191,6 +2197,9 @@ class PricePromotionUpdate(SQLModel):
     """Staff PATCH/PUT body for a price promotion (#322)."""
 
     name: str | None = Field(default=None, max_length=120)
+    code: str | None = Field(default=None, max_length=32)
+    requires_category: str | None = Field(default=None, max_length=120)
+    show_banner: bool | None = None
     percent_off: int | None = Field(default=None, ge=1, le=100)
     category: str | None = Field(default=None, max_length=120)
     channels: list[str] | None = None
@@ -2349,6 +2358,8 @@ class OrderItemCreate(SQLModel):
 
 
 class OrderCreate(SQLModel):
+    promo_code: str | None = Field(default=None, max_length=32)
+    expected_total_cents: int | None = Field(default=None, ge=0)
     scheduled_for: datetime | None = None
     sms_consent: bool = False
     sms_phone: str | None = Field(default=None, max_length=32)

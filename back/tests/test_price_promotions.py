@@ -107,6 +107,37 @@ class TestPricePromotions(PgClientTestCase):
         self.assertEqual(r.status_code, 200, r.text)
         return r.json()
 
+    def test_conditional_quote_revalidated_without_leaking_code(self):
+        self.tenant.ordering_mode = "automatic"
+        self.tenant.require_kds_online = False
+        self.session.add(self.tenant)
+        self.session.commit()
+        self._create_promo(code="MEAL20", requires_category="Main Course", show_banner=True)
+        url = "/menu/" + self.table.token
+        menu = self.client.get(url).json()
+        self.assertNotIn("MEAL20", str(menu))
+        self.assertTrue(menu["promotion_banners"][0]["code_required"])
+        self.assertTrue(menu["promotion_checkout"])
+        items = [dict(source="product", product_id=p.id, quantity=1) for p in (self.food, self.bev)]
+        def quote(lines, code):
+            return self.client.post(url+"/quote", json={"items": lines, "promo_code": code})
+        self.assertEqual(quote(items, None).json()["total_cents"], 1700)
+        self.assertEqual(quote(items[1:], "MEAL20").status_code, 422)
+        self.assertEqual(quote(items, "unknown").status_code, 422)
+        response = quote(items, "meal20")
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(response.json(), {"unit_prices":[1200,400],"total_cents":1600})
+        body = dict(items=items, session_id="customer-promo-1", idempotency_key="test-promo-0001",
+                    location_confirmed=True, promo_code="MEAL20", expected_total_cents=1)
+        self.assertEqual(self.client.post(url+"/order", json=body).status_code, 409)
+        body["expected_total_cents"] = 1600
+        order = self.client.post(url+"/order", json=body)
+        self.assertEqual(order.status_code, 200, order.text)
+        lines = self.session.exec(select(models.OrderItem).where(
+            models.OrderItem.order_id == order.json()["order_id"])).all()
+        self.assertEqual(sum(i.price_cents * i.quantity for i in lines), 1600)
+        self.assertNotIn("MEAL20", str([i.promo_snapshot for i in lines]))
+
     def test_tenant_isolation(self):
         created = self._create_promo()
         r = self.client.get("/promos", headers=_bearer_headers(self.other_admin))

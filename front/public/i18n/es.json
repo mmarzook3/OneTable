@@ -604,6 +604,8 @@
     "LOGOUT": "Cerrar sesión"
   },
   "MENU": {
+    "SAVINGS": "Ahorras",
+    "PROMO_RETRY": "Comprueba el código y la cesta o borra el código y confirma de nuevo.",
     "SCHEDULE_RESTORED": "Pedido original recuperado. Revisa la hora antes de pagar.",
     "SCHEDULE_ENABLE": "Permitir pedidos programados en horario de apertura (24 h)",
     "SCHEDULE_START": "Inicio de preparación",
@@ -1859,6 +1861,23 @@
     "EXPORT_PVA_EXCEL": "Exportar comparación (Excel)",
     "EXPORT_PVA_FAILED": "No se pudo exportar planificado vs fichado.",
     "EXPORT_FAILED": "No se pudo exportar el plan."
+  },
+  "PROMO_EDITOR": {
+    "RULES": "El descuento se aplica a todos los artículos de la categoría elegida. El combo requiere además un artículo de la otra categoría. Los combos y códigos solo se aplican a pedidos por QR en mesa. Solo se aplica el mayor descuento por artículo.",
+    "REQUIRES": "Categoría adicional requerida (opcional)",
+    "CODE": "Código (opcional)",
+    "BANNER": "Mostrar el nombre de la promoción en la carta QR. No incluyas códigos en el nombre.",
+    "TERMS": "Condiciones",
+    "PUBLIC": "Anuncio en la carta",
+    "WITH": "Requiere un artículo de",
+    "USE_CODE": "Código requerido",
+    "TABLE": "QR / Mesa",
+    "DELIVERY": "Entrega",
+    "MARKETPLACE": "Mercado",
+    "INVALID_CODE": "Usa hasta 32 caracteres de A–Z, 0–9, _ y -.",
+    "DISTINCT": "Elige otra categoría para el artículo requerido.",
+    "PRIVATE": "Quita el código del nombre público.",
+    "INVALID_PERCENT": "Introduce un porcentaje entero del 1 al 100."
   },
   "SETTINGS": {
     "TITLE": "Configuración",

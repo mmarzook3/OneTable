@@ -1158,6 +1158,9 @@ export interface PricePromotion {
   promo_type: string;
   percent_off: number;
   category: string;
+  code: string | null;
+  requires_category: string | null;
+  show_banner: boolean;
   channels?: string[] | null;
   starts_at?: string | null;
   ends_at?: string | null;
@@ -1169,6 +1172,13 @@ export interface PricePromotion {
   created_at?: string | null;
   updated_at?: string | null;
 }
+
+export type PricePromotionUpdate = Partial<
+  Omit<PricePromotion, 'id' | 'tenant_id' | 'promo_type' | 'created_at' | 'updated_at'>
+>;
+
+export type PricePromotionCreate = PricePromotionUpdate &
+  Pick<PricePromotion, 'name' | 'percent_off' | 'category'> & { promo_type?: string };
 
 export interface LoyaltyProgram {
   id: number;
@@ -2159,6 +2169,8 @@ export interface MenuResponse {
   ordering_mode?: 'activation_pin' | 'automatic' | 'menu_only';
   ordering_availability?: OrderingAvailability;
   scheduled_slots?: string[];
+  promotion_checkout?: boolean;
+  promotion_banners?: GuestBanner[];
   service_timezone?: string;
   products: Product[];
   location_id?: number | null;
@@ -2387,6 +2399,21 @@ export interface OrderCreate {
   ordering_point_assignment_version?: number | null;
   location_confirmed?: boolean | null;
   scheduled_for?: string;
+  promo_code?: string;
+  expected_total_cents?: number;
+}
+
+export interface GuestBanner {
+  name: string;
+  category: string;
+  requires_category: string | null;
+  percent_off: number;
+  code_required: boolean;
+}
+
+export interface GuestQuote {
+  unit_prices: number[];
+  total_cents: number;
 }
 
 export interface OrderHistoryItem {
@@ -4275,6 +4302,10 @@ export class ApiService {
     return this.http.get<MenuResponse>(`${this.apiUrl}/menu/${tableToken}`, { params });
   }
 
+  quoteBasket(tableToken: string, items: OrderItemCreate[], promo_code?: string): Observable<GuestQuote> {
+    return this.http.post<GuestQuote>(`${this.apiUrl}/menu/${tableToken}/quote`, { items, promo_code });
+  }
+
   submitOrder(tableToken: string, order: OrderCreate): Observable<any> {
     return this.http.post(`${this.apiUrl}/menu/${tableToken}/order`, order, {
       withCredentials: true,
@@ -4982,15 +5013,11 @@ export class ApiService {
     return this.http.get<PricePromotion[]>(`${this.apiUrl}/promos`, { params });
   }
 
-  createPromo(body: Partial<PricePromotion> & {
-    name: string;
-    percent_off: number;
-    category: string;
-  }): Observable<PricePromotion> {
+  createPromo(body: PricePromotionCreate): Observable<PricePromotion> {
     return this.http.post<PricePromotion>(`${this.apiUrl}/promos`, body);
   }
 
-  updatePromo(promoId: number, body: Partial<PricePromotion>): Observable<PricePromotion> {
+  updatePromo(promoId: number, body: PricePromotionUpdate): Observable<PricePromotion> {
     return this.http.put<PricePromotion>(`${this.apiUrl}/promos/${promoId}`, body);
   }
 
