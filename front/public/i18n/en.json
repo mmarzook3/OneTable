@@ -990,6 +990,7 @@
     "GO_DASHBOARD": "Open staff dashboard"
   },
   "MENU": {
+    "EMAIL_RECEIPT": "Email me a payment receipt via Stripe",
     "CHECK_WITH_STAFF": "Check with staff",
     "REPEAT_ITEM": "Review & order again",
     "EXTRAS": "More from the menu",

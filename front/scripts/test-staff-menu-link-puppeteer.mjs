@@ -143,6 +143,9 @@ async function main() {
     await sleep(1500);
 
     console.log('6. Click Place order / Add to order...');
+    if (!await menuPage.$('.cart-expanded-content')) await menuPage.click('.cart-summary');
+    await menuPage.click('.review-basket');
+    await menuPage.waitForSelector('.checkout-lines', {visible: true});
     const placeBtn = await menuPage.$('button.place-order-btn');
     if (!placeBtn) {
       console.error('FAIL: Place order button not found.');

@@ -729,6 +729,7 @@
     "GO_DASHBOARD": "Obrir el panell del personal"
   },
   "MENU": {
+    "EMAIL_RECEIPT": "Envia’m el rebut per correu electrònic mitjançant Stripe",
     "CHECK_WITH_STAFF": "Consulta el personal",
     "REPEAT_ITEM": "Revisa i torna a demanar",
     "EXTRAS": "Més de la carta",
