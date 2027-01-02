@@ -26,7 +26,7 @@ type Photo = { file: File; url: string; target: number; status: 'ready' | 'done'
               <select [attr.aria-label]="row.file.name" [disabled]="busy()" (change)="assign(row,+$any($event.target).value)">
                 <option value="0" [selected]="!row.target">{{ 'COMMON.SKIP' | translate }}</option>
                 @for (p of products(); track p.id) {
-                  @if (p.id && !p.image_filename) {
+                  @if (p.id && !p.image_filename && !uploaded().has(p.id)) {
                     <option [value]="p.id" [selected]="row.target === p.id" [disabled]="used(p.id,row)">{{ p.name }} (#{{p.id}})</option>
                   }
                 }
@@ -61,6 +61,7 @@ export class ProductPhotosComponent implements AfterViewInit, OnDestroy {
   products = input.required<Product[]>();
   done = output<void>();
   rows = signal<Photo[]>([]);
+  uploaded = signal(new Set<number>());
   busy = signal(false);
   tooMany = signal(false);
   private disposed = false;
@@ -85,7 +86,8 @@ export class ProductPhotosComponent implements AfterViewInit, OnDestroy {
     this.rows.set(files.map((file,i) => {
       const matches = this.products().filter(p => key(p.name) === names[i]);
       const valid = ['image/jpeg','image/png','image/webp'].includes(file.type) && file.size > 0 && file.size <= MAX_IMAGE_UPLOAD_BYTES;
-      const match = matches.length === 1 && !matches[0].image_filename && names.indexOf(names[i]) === names.lastIndexOf(names[i]);
+      const match = matches.length === 1 && !matches[0].image_filename && !this.uploaded().has(matches[0].id ?? 0)
+        && names.indexOf(names[i]) === names.lastIndexOf(names[i]);
       return {file, url: valid ? URL.createObjectURL(file) : '', target: valid && match ? matches[0].id || 0 : 0,
         status: valid ? 'ready' : 'invalid'};
     }));
@@ -97,7 +99,7 @@ export class ProductPhotosComponent implements AfterViewInit, OnDestroy {
     row.status = 'ready';
     this.rows.update(rows => [...rows]);
   }
-  pending() { return this.rows().filter(row => row.target && row.status !== 'done' && !this.used(row.target,row)); }
+  pending() { return this.rows().filter(row => row.target && !this.uploaded().has(row.target) && !this.used(row.target,row)); }
   async upload() {
     if (this.busy()) return;
     this.busy.set(true);
@@ -105,6 +107,7 @@ export class ProductPhotosComponent implements AfterViewInit, OnDestroy {
       if (this.disposed) break;
       try {
         await firstValueFrom(this.api.uploadProductImage(row.target,row.file,true));
+        this.uploaded.update(ids => new Set(ids).add(row.target));
         row.status = 'done';
       } catch { row.status = 'failed'; }
       this.rows.update(rows => [...rows]);
