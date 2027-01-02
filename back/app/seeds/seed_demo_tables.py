@@ -2,7 +2,7 @@
 Seed demo floor and tables T01–T10 for every tenant (including partial sets).
 Idempotent: creates missing T01–T10, corrects seat_count when wrong, ensures
 Take Away; does not delete tables or change tokens/orders.
-Uses raw SQL for floor so it works even if floor table lacks optional columns.
+Use the model defaults for newly created floors and service points.
 
 Usage (from repo root, with back as cwd or PYTHONPATH):
   cd back && python -m app.seeds.seed_demo_tables
@@ -11,13 +11,11 @@ Or via Docker:
   docker compose exec back python -m app.seeds.seed_demo_tables
 """
 
-from uuid import uuid4
-
 from sqlalchemy import text
 from sqlmodel import Session
 
 from app.db import engine
-from app.models import Tenant
+from app.models import Floor, Table
 
 FLOOR_NAME = "Main"
 # T01–T05: 4 seats; T06–T10: 2 seats (10 demo tables per tenant)
@@ -37,7 +35,6 @@ TABLE_SPECS = [
 
 def _seed_tenant_tables(session, tenant_id: int) -> None:
     """Ensure one floor and T01–T10 exist for the given tenant."""
-    # Ensure floor exists (raw SQL to avoid needing every floor column)
     result = session.execute(
         text("SELECT id FROM floor WHERE tenant_id = :tid AND name = :name"),
         {"tid": tenant_id, "name": FLOOR_NAME},
@@ -46,18 +43,10 @@ def _seed_tenant_tables(session, tenant_id: int) -> None:
     if row:
         floor_id = row[0]
     else:
-        session.execute(
-            text(
-                "INSERT INTO floor (tenant_id, name, sort_order, created_at) VALUES (:tid, :name, 0, NOW())"
-            ),
-            {"tid": tenant_id, "name": FLOOR_NAME},
-        )
+        floor = Floor(tenant_id=tenant_id, name=FLOOR_NAME)
+        session.add(floor)
         session.commit()
-        result = session.execute(
-            text("SELECT id FROM floor WHERE tenant_id = :tid AND name = :name"),
-            {"tid": tenant_id, "name": FLOOR_NAME},
-        )
-        floor_id = result.fetchone()[0]
+        floor_id = floor.id
         print(f"Tenant {tenant_id}: created floor {FLOOR_NAME} (id={floor_id})")
 
     result = session.execute(
@@ -70,20 +59,7 @@ def _seed_tenant_tables(session, tenant_id: int) -> None:
     updated = 0
     for name, seat_count in TABLE_SPECS:
         if name not in existing:
-            token = str(uuid4())
-            session.execute(
-                text(
-                    '''INSERT INTO "table" (tenant_id, name, token, floor_id, seat_count, x_position, y_position, rotation, shape, width, height, is_active)
-                       VALUES (:tid, :name, :token, :floor_id, :seat_count, 0, 0, 0, 'rectangle', 100, 60, false)'''
-                ),
-                {
-                    "tid": tenant_id,
-                    "name": name,
-                    "token": token,
-                    "floor_id": floor_id,
-                    "seat_count": seat_count,
-                },
-            )
+            session.add(Table(tenant_id=tenant_id, name=name, floor_id=floor_id, seat_count=seat_count))
             created += 1
         else:
             _id, current_seats = existing[name]
@@ -115,19 +91,7 @@ def _ensure_take_away_table(session, tenant_id: int, floor_id: int) -> None:
     )
     if result.fetchone():
         return
-    token = str(uuid4())
-    session.execute(
-        text(
-            '''INSERT INTO "table" (tenant_id, name, token, floor_id, seat_count, x_position, y_position, rotation, shape, width, height, is_active)
-               VALUES (:tid, :name, :token, :floor_id, 2, 0, 0, 0, 'rectangle', 100, 60, true)'''
-        ),
-        {
-            "tid": tenant_id,
-            "name": "Take Away",
-            "token": token,
-            "floor_id": floor_id,
-        },
-    )
+    session.add(Table(tenant_id=tenant_id, name="Take Away", floor_id=floor_id, seat_count=2, is_active=True))
     session.commit()
     print(f"Tenant {tenant_id}: created Take Away table for demo ordering.")
 
