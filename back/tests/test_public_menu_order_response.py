@@ -38,6 +38,21 @@ class TestPublicMenuOrderResponse(PgClientTestCase):
         self.session.commit()
         self.session.refresh(self.product)
 
+    def test_serving_calories_optional_and_zero_distinct(self):
+        from pydantic import ValidationError
+        for kcal in (None, 0, 220, None):
+            self.product.calories_kcal = kcal
+            self.session.add(self.product)
+            self.session.commit()
+            response = self.client.get(f"/menu/{self.table.token}")
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response.json()["products"][0]["calories_kcal"], kcal)
+        for invalid in (-1, 0.5, 100001):
+            with self.assertRaises(ValidationError):
+                models.ProductUpdate(calories_kcal=invalid)
+        self.assertNotIn("calories_kcal", models.ProductUpdate().model_fields_set)
+        self.assertIn("calories_kcal", models.ProductUpdate(calories_kcal=None).model_fields_set)
+
     def test_popular_requires_five_distinct_paid_non_refunded_orders(self):
         from datetime import datetime, timezone
         def popular():

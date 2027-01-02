@@ -1295,6 +1295,7 @@ export interface Product {
   dietary_tags?: string[];
   allergen_notes?: string | null;
   allergen_reviewed?: boolean;
+  calories_kcal?: number | null;
   image_size_bytes?: number | null;
   image_size_formatted?: string | null;
   category?: string; // Main category: "Starters", "Main Course", "Desserts", "Beverages", "Sides"

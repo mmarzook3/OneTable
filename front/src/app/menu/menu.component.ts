@@ -64,6 +64,10 @@ export class MenuComponent implements OnInit, OnDestroy {
   private audio = inject(AudioService);
   private sanitizer = inject(DomSanitizer);
   private translate = inject(TranslateService);
+  readonly allergenSymbols: Record<string,string> = {
+    celery: '🥬', gluten: '🌾', crustaceans: '🦐', eggs: '🥚', fish: '🐟', lupin: '🌱', milk: '🥛',
+    molluscs: '🦪', mustard: '🟡', nuts: '🌰', peanuts: '🥜', sesame: '🌱', soya: '🫘', sulphites: '◈'
+  };
 
   // Core state
   loading = signal(true);

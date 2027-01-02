@@ -990,6 +990,7 @@
     "GO_DASHBOARD": "Open staff dashboard"
   },
   "MENU": {
+    "KCAL": "Verified kcal per serving (leave blank if unknown)",
     "PHOTO_BATCH": "Bulk photos",
     "PHOTO_HINT": "Match filenames to product names. Existing photos are protected.",
     "PHOTO_LIMIT": "Choose up to 30 files",

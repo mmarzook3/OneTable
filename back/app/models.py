@@ -897,6 +897,7 @@ class Product(TenantMixin, table=True):
     dietary_tags: list[str] | None = Field(default=None, sa_column=Column(JSONB, nullable=True))
     allergen_notes: str | None = Field(default=None, sa_column=Column(Text, nullable=True))
     allergen_reviewed: bool = Field(default=False)
+    calories_kcal: int | None = Field(default=None, ge=0, le=100000)
     category: str | None = Field(
         default=None, index=True
     )  # Main category: "Starters", "Main Course", "Desserts", "Beverages", "Sides"
@@ -2042,6 +2043,7 @@ class ProductUpdate(SQLModel):
     dietary_tags: list[str] | None = None
     allergen_notes: str | None = None
     allergen_reviewed: bool | None = None
+    calories_kcal: int | None = Field(default=None, ge=0, le=100000)
     category: str | None = None
     subcategory: str | None = None
     tax_id: int | None = None  # Override default tax; null = use tenant default

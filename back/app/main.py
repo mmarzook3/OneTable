@@ -6035,6 +6035,10 @@ def create_product(
     product.allergens = _normalise_codes(product.allergens, PRODUCT_ALLERGEN_CODES)
     product.dietary_tags = _normalise_codes(product.dietary_tags, PRODUCT_DIETARY_TAGS)
     product.allergen_notes = (product.allergen_notes or "").strip() or None
+    if product.calories_kcal is not None and (
+        type(product.calories_kcal) is not int or not 0 <= product.calories_kcal <= 100000
+    ):
+        raise HTTPException(422, "Invalid calories per serving")
     if product.category is not None:
         from .category_codes import normalize_product_category
 
@@ -6173,6 +6177,8 @@ def update_product(
         product.allergen_notes = product_update.allergen_notes.strip() or None
     if product_update.allergen_reviewed is not None:
         product.allergen_reviewed = product_update.allergen_reviewed
+    if "calories_kcal" in product_update.model_fields_set:
+        product.calories_kcal = product_update.calories_kcal
     if product_update.category is not None:
         from .category_codes import normalize_product_category
 
@@ -12946,9 +12952,10 @@ def get_menu(
         # Get the actual product record to check for customized description
         if tp.product_id:
             custom_product = session.get(models.Product, tp.product_id)
-            if custom_product:
+            if custom_product and custom_product.tenant_id == table.tenant_id:
                 if custom_product.description:
                     product_data["description"] = custom_product.description
+                product_data["calories_kcal"] = custom_product.calories_kcal
                 product_data["allergens"] = custom_product.allergens or []
                 product_data["dietary_tags"] = custom_product.dietary_tags or []
                 product_data["allergen_notes"] = custom_product.allergen_notes
@@ -13181,6 +13188,7 @@ def get_menu(
             "dietary_tags": lp.dietary_tags or [],
             "allergen_notes": lp.allergen_notes,
             "allergen_reviewed": lp.allergen_reviewed,
+            "calories_kcal": lp.calories_kcal,
             "category": lp.category,
             "subcategory": lp.subcategory,
             "_source": "product",

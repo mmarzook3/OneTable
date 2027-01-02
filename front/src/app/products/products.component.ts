@@ -188,6 +188,9 @@ import { ProductPhotosComponent } from './product-photos.component';
                    <div class="form-group">
                      <label for="allergen-notes">{{ 'PRODUCTS.ALLERGEN_NOTES' | translate }}</label>
                      <textarea id="allergen-notes" [(ngModel)]="formData.allergen_notes" name="allergen_notes" rows="2" [readonly]="!canEditProducts()"></textarea>
+                     <label for="serving-kcal">{{ 'MENU.KCAL' | translate }}</label>
+                     <input id="serving-kcal" type="number" min="0" max="100000" step="1" name="calories_kcal"
+                       [(ngModel)]="formData.calories_kcal" [readonly]="!canEditProducts()">
                    </div>
                    <label class="availability-checkbox allergen-review-check">
                      <input type="checkbox" [(ngModel)]="formData.allergen_reviewed" name="allergen_reviewed" [disabled]="!canEditProducts()">
@@ -743,6 +746,7 @@ export class ProductsComponent implements OnInit {
     dietary_tags: string[];
     allergen_notes: string;
     allergen_reviewed: boolean;
+    calories_kcal: number | null;
     description: string;
     category: string;
     subcategory: string;
@@ -760,6 +764,7 @@ export class ProductsComponent implements OnInit {
     dietary_tags: [],
     allergen_notes: '',
     allergen_reviewed: false,
+    calories_kcal: null,
     description: '',
     category: '',
     subcategory: '',
@@ -1100,6 +1105,7 @@ export class ProductsComponent implements OnInit {
       dietary_tags: [...(product.dietary_tags || [])],
       allergen_notes: product.allergen_notes || '',
       allergen_reviewed: product.allergen_reviewed === true,
+      calories_kcal: product.calories_kcal ?? null,
       description: product.description || '',
       category: product.category || '',
       subcategory: product.subcategory || '',
@@ -1129,6 +1135,7 @@ export class ProductsComponent implements OnInit {
       dietary_tags: [],
       allergen_notes: '',
       allergen_reviewed: false,
+      calories_kcal: null,
       description: '',
       category: '',
       subcategory: '',
@@ -1154,6 +1161,7 @@ export class ProductsComponent implements OnInit {
       dietary_tags: [],
       allergen_notes: '',
       allergen_reviewed: false,
+      calories_kcal: null,
       description: '',
       category: '',
       subcategory: '',
@@ -1507,6 +1515,11 @@ export class ProductsComponent implements OnInit {
   saveProduct(event: Event) {
     event.preventDefault();
     if (!this.canEditProducts()) return;
+    const kcal = this.formData.calories_kcal;
+    if (kcal != null && (!Number.isInteger(kcal) || kcal < 0 || kcal > 100000)) {
+      this.error.set(this.translate.instant('MENU.KCAL'));
+      return;
+    }
 
     const nameInvalid = !this.formData.name?.trim();
     const priceInvalid = this.formData.price == null || Number(this.formData.price) <= 0;
@@ -1529,6 +1542,7 @@ export class ProductsComponent implements OnInit {
       dietary_tags: this.formData.dietary_tags,
       allergen_notes: this.formData.allergen_notes || null,
       allergen_reviewed: this.formData.allergen_reviewed,
+      calories_kcal: kcal,
       description: this.formData.description || undefined,
       category: this.formData.category || undefined,
       subcategory: this.formData.subcategory || undefined,

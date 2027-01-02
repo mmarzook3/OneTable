@@ -729,6 +729,7 @@
     "GO_DASHBOARD": "打开员工控制台"
   },
   "MENU": {
+    "KCAL": "每份已核实的千卡（未知请留空）",
     "PHOTO_BATCH": "批量照片",
     "PHOTO_HINT": "用商品名称命名文件。保留已有照片。",
     "PHOTO_LIMIT": "最多 30 个文件",

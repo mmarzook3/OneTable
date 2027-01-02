@@ -1229,6 +1229,15 @@ $cart-collapsed-height: 72px;
     &:empty { display: none; }
   }
 }
+.kcal { display:block; margin-top:.3rem; font-size:.85rem; font-weight:500; }
+.allergen-item {
+  border: 1px solid var(--ordering-border);
+  border-radius: .8rem;
+  padding: .75rem;
+  summary { cursor: pointer; font-weight: 600; }
+  &[open] { width: 100%; }
+}
+
 .allergy-link {
   padding: 6px 0; background: transparent; color: inherit; font: inherit;
   font-size: .85rem; text-decoration: underline; border: none; cursor: pointer;
