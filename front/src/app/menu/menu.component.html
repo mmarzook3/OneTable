@@ -540,14 +540,32 @@
   <!-- Bottom Sheet Cart -->
   @if (cart().length > 0) {
   <div class="cart-sheet" [class.expanded]="cartExpanded()">
-    <div class="cart-handle" (click)="cartExpanded.set(!cartExpanded())">
+    @if (cartExpanded()) {
+    <div class="cart-handle" (click)="cartExpanded.set(false)">
       <span class="handle-bar"></span>
     </div>
+    }
 
     <!-- Collapsed state -->
     <button type="button" class="cart-summary" [attr.aria-expanded]="cartExpanded()"
       (click)="cartExpanded.set(!cartExpanded())">
       <div class="cart-summary-left">
+        @if (!cartExpanded() && cartPreviews().length) {
+          <span class="cart-previews" aria-hidden="true">
+            @for (item of cartPreviews(); track $index) {
+              @if (getProductImageUrl(item); as photo) {
+                <img [src]="photo" alt="" (error)="hidePhoto(photo)">
+              } @else if (item.category && categoryPosition(item.category); as art) {
+                <span class="category-art" [style.background-position]="art"></span>
+              } @else {
+                <span>{{ item.name.charAt(0) }}</span>
+              }
+            }
+          </span>
+          <span class="cart-summary-text">{{ 'MENU.VIEW_CART' | translate }}
+            <small>{{ 'COMMON.ITEMS' | translate }} · {{ getTotalItems() }}</small>
+          </span>
+        } @else {
         <div class="cart-icon-badge">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <circle cx="9" cy="21" r="1" />
@@ -557,8 +575,9 @@
           <span class="cart-count-badge">{{ getTotalItems() }}</span>
         </div>
         <span class="cart-summary-text">{{ (cartExpanded() ? 'COMMON.CLOSE' : 'MENU.VIEW_CART') | translate }}</span>
+        }
       </div>
-      <span class="cart-summary-total">{{ formatPrice(getTotal()) }}</span>
+      <span class="cart-summary-total" aria-live="polite">{{ formatPrice(getTotal()) }}</span>
       <svg class="cart-chevron" [class.expanded]="cartExpanded()" width="20" height="20" viewBox="0 0 24 24" fill="none"
         stroke="currentColor" stroke-width="2">
         <polyline points="18,15 12,9 6,15" />

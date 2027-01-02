@@ -1,4 +1,4 @@
-import { Component, inject, signal, computed, OnInit, OnDestroy, HostListener } from '@angular/core';
+import { Component, inject, signal, computed, linkedSignal, OnInit, OnDestroy, HostListener } from '@angular/core';
 import { DomSanitizer, SafeResourceUrl, SafeStyle } from '@angular/platform-browser';
 import { FormsModule } from '@angular/forms';
 import { CommonModule, SlicePipe } from '@angular/common';
@@ -226,7 +226,10 @@ export class MenuComponent implements OnInit, OnDestroy {
   showDescriptionFor = signal<number | null>(null);
 
   // New UI state
-  cartExpanded = signal(false);
+  cartExpanded = linkedSignal({ source: computed(() => this.cart().length > 0), computation: () => false });
+  cartPreviews = computed(() => this.cart().filter(item => this.isMyCartItem(item)).slice(-3).map(({product}) =>
+    this.products().find(p => p.id === product.id && p._source === product._source) ?? product
+  ));
   /** Product ids in cart — grid/featured cards get a light “in cart” background. */
   productIdsInCart = computed(() => {
     const ids = new Set<number>();
@@ -973,9 +976,6 @@ export class MenuComponent implements OnInit, OnDestroy {
       customization_answers: line.customization_answers || undefined,
     }));
     this.cart.set(mapped);
-    if (mapped.length > 0 && !this.cartExpanded()) {
-      // Keep collapsed summary visible; do not force expand on remote updates
-    }
   }
 
   loadSharedCart(): void {
@@ -993,9 +993,6 @@ export class MenuComponent implements OnInit, OnDestroy {
     this.applySharedCartResponse(res);
     if (flashProduct && flashKey) {
       this.flashProductAdded(flashProduct, flashKey);
-    }
-    if (this.cart().length === 1) {
-      this.cartExpanded.set(true);
     }
   }
 
@@ -1203,9 +1200,6 @@ export class MenuComponent implements OnInit, OnDestroy {
       return [...items, newLine];
     });
     this.flashProductAdded(product, lineKey);
-    if (this.cart().length === 1) {
-      this.cartExpanded.set(true);
-    }
   }
 
   /** Open questions modal for a product that has customization questions. */
