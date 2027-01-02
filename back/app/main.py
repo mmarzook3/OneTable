@@ -12735,7 +12735,7 @@ def get_menu(
     table_token: str,
     staff_access: str | None = Query(None, description="Staff link token: when valid, PIN is not required"),
     lang: str = Depends(_get_requested_language),
-    session: Session = Depends(get_session),
+    session: Session = Depends(get_session, scope="function"),
 ) -> dict:
     """Public endpoint - get menu for a table by its token."""
     if staff_access and not _verify_staff_menu_token(table_token, staff_access):
@@ -12843,19 +12843,16 @@ def get_menu(
         )
     ).all()
 
-    unavailable_product_ids = set(
-        session.exec(
+    linked = {tp.product_id for tp in tenant_products if tp.product_id is not None}
+    if linked:
+        unavailable = set(session.exec(
             select(models.Product.id).where(
                 models.Product.tenant_id == table.tenant_id,
+                models.Product.id.in_(linked),
                 models.Product.is_available == False,
             )
-        ).all()
-    )
-    tenant_products = [
-        tp
-        for tp in tenant_products
-        if tp.product_id is None or tp.product_id not in unavailable_product_ids
-    ]
+        ).all())
+        tenant_products = [tp for tp in tenant_products if tp.product_id not in unavailable]
 
     # Customer-facing: only show products available today (within available_from..available_until)
     try:
@@ -12909,39 +12906,32 @@ def get_menu(
     # Combine products from both sources
     products_list = []
 
+    # Only fetch the catalog records referenced by this tenant's visible menu.
+    catalog_ids = {tp.catalog_id for tp in tenant_products if tp.catalog_id}
+    provider_ids = {tp.provider_product_id for tp in tenant_products if tp.provider_product_id}
+    catalogs = {p.id: p for p in session.exec(
+        select(models.ProductCatalog).where(models.ProductCatalog.id.in_(catalog_ids))
+    )} if catalog_ids else {}
+    provider_products = {p.id: p for p in session.exec(
+        select(models.ProviderProduct).where(models.ProviderProduct.id.in_(provider_ids))
+    )} if provider_ids else {}
+    image_providers = {p.provider_id for p in provider_products.values() if p.image_filename}
+    provider_tokens = dict(session.exec(
+        select(models.Provider.id, models.Provider.token).where(models.Provider.id.in_(image_providers))
+    ).all()) if image_providers else {}
+
     # Add TenantProducts (from catalog)
     for tp in tenant_products:
         # Get image from provider product if available, otherwise use tenant product image
         image_filename = tp.image_filename
-        provider_product = None
-        catalog_item = None
-
-        # Get catalog item for description
-        catalog_item = session.exec(
-            select(models.ProductCatalog).where(
-                models.ProductCatalog.id == tp.catalog_id
-            )
-        ).first()
-
-        # Get provider product for detailed wine info
-        if tp.provider_product_id:
-            provider_product = session.exec(
-                select(models.ProviderProduct).where(
-                    models.ProviderProduct.id == tp.provider_product_id
-                )
-            ).first()
-            if provider_product and provider_product.image_filename:
-                provider = session.exec(
-                    select(models.Provider).where(
-                        models.Provider.id == provider_product.provider_id
-                    )
-                ).first()
-                if provider:
-                    stored = provider_product_stored_image_path(
-                        provider.token, provider_product.image_filename
-                    )
-                    if stored:
-                        image_filename = stored
+        catalog_item = catalogs.get(tp.catalog_id)
+        provider_product = provider_products.get(tp.provider_product_id)
+        if provider_product and provider_product.image_filename:
+            provider_token = provider_tokens.get(provider_product.provider_id)
+            if provider_token:
+                stored = provider_product_stored_image_path(provider_token, provider_product.image_filename)
+                if stored:
+                    image_filename = stored
 
         # Build product data with detailed wine information
         product_data = {
@@ -13245,11 +13235,7 @@ def get_menu(
             products_list.append(product_data)
 
     # Live promo prices for QR menu (#322)
-    eligible_promos = promo_svc.eligible_promos(
-        session,
-        tenant_id=table.tenant_id,
-        channel=models.OrderChannel.table.value,
-    )
+    eligible_promos, banners, conditional = promo_svc.menu_offers(session, table.tenant_id)
     for product_data in products_list:
         promo_svc.decorate_menu_product(
             session,
@@ -13329,10 +13315,8 @@ def get_menu(
         "ordering_mode": ordering_mode,
         "ordering_availability": availability,
         "scheduled_slots": scheduled_slots(session, tenant, location=location, point=table),
-        "promotion_banners": promo_svc.public_banners(session, table.tenant_id) if ordering_mode == "automatic" else [],
-        "promotion_checkout": ordering_mode == "automatic" and any(
-            p.code or p.requires_category for p in promo_svc.list_enabled_promos(session, table.tenant_id)
-        ),
+        "promotion_banners": banners if ordering_mode == "automatic" else [],
+        "promotion_checkout": ordering_mode == "automatic" and conditional,
         "service_timezone": tenant.timezone or "Europe/London",
         **ordering_context,
         "tenant_public_background_color": tenant.public_background_color if tenant else None,
@@ -13693,7 +13677,7 @@ def get_current_order(
     request: Request,
     table_token: str,
     session_id: str | None = Query(None, description="Session identifier for order isolation"),
-    session: Session = Depends(get_session),
+    session: Session = Depends(get_session, scope="function"),
 ) -> dict:
     """Public endpoint - get current active order for a table (if any)."""
     table = session.exec(
@@ -14063,22 +14047,20 @@ def create_order(
     session: Session = Depends(get_session),
 ) -> dict:
     """Public endpoint - add items to the table's shared order."""
-    table = session.exec(
-        select(models.Table).where(models.Table.token == table_token)
+    context = session.exec(
+        select(models.Table, models.Tenant)
+        .join(models.Tenant, models.Tenant.id == models.Table.tenant_id)
+        .where(models.Table.token == table_token)
     ).first()
 
-    if not table:
+    if not context:
         raise HTTPException(status_code=404, detail="Table not found")
+    table, tenant = context
 
     if not order_data.items:
         raise HTTPException(status_code=400, detail="Order must have at least one item")
 
-    # Get tenant for location verification
-    tenant = session.get(models.Tenant, table.tenant_id)
-    if not tenant:
-        raise HTTPException(status_code=404, detail="Tenant not found")
     ordering_mode = normalize_ordering_mode(tenant.ordering_mode)
-    location, ordering_context = location_svc.location_context(session, table)
     sms_recipient = order_sms.recipient(order_data, table.tenant_id, ordering_mode)
 
     if (
@@ -14143,6 +14125,7 @@ def create_order(
     if ordering_mode == "automatic" and not (order_data.session_id or "").strip():
         raise HTTPException(status_code=400, detail="session_id is required")
 
+    location, ordering_context = location_svc.location_context(session, table)
     availability = ordering_availability(
         session, tenant, location=location, point=table
     )
@@ -14286,7 +14269,9 @@ def create_order(
     else:
         is_new_order = False
 
-    guest_pay_svc.assert_no_pending(session, order)
+    # A just-inserted order is private to this transaction and has no existing payments.
+    if not is_new_order:
+        guest_pay_svc.assert_no_pending(session, order)
 
     if order.checkout_locked_at is not None:
         raise HTTPException(
@@ -14342,6 +14327,11 @@ def create_order(
     # Add order items
     order_date = order.created_at.date() if order.created_at else date.today()
     checkout_total = 0
+    new_lines: dict[int, list[models.OrderItem]] = {}
+    if checkout_promos is None:
+        checkout_promos = promo_svc.eligible_promos(
+            session, tenant_id=table.tenant_id, channel=models.OrderChannel.table.value
+        )
     for item in order_data.items:
         # Use source indicator if provided, otherwise try TenantProduct first, then legacy Product
         product_name = None
@@ -14494,7 +14484,8 @@ def create_order(
 
         raw_lm = getattr(item, "line_modifiers", None)
         norm_modifiers, lm_summary = validate_and_normalize_line_modifiers(raw_lm)
-        existing_items = session.exec(
+        # New checkouts only need to compare matching lines in this same basket.
+        existing_items = new_lines.get(effective_product_id, []) if is_new_order else session.exec(
             select(models.OrderItem).where(
                 models.OrderItem.order_id == order.id,
                 models.OrderItem.product_id == effective_product_id,
@@ -14565,18 +14556,33 @@ def create_order(
                 promo_snapshot=promo_snapshot,
             )
             session.add(order_item)
+            if is_new_order:
+                new_lines.setdefault(effective_product_id, []).append(order_item)
     
     if order_data.expected_total_cents is not None and checkout_total != order_data.expected_total_cents:
         session.rollback()
         raise HTTPException(409, detail={"code": "TOTAL_CHANGED", "customer_message": "Review the updated basket total."})
     # After adding items, recompute order status (paid orders may leave completed → paid if new work)
-    all_items = session.exec(select(models.OrderItem).where(models.OrderItem.order_id == order.id)).all()
-    recompute_order_status_preserving_payment(order, list(all_items))
-    logger.debug("Recomputed order status from items: %s", order.status.value)
+    if not is_new_order:
+        all_items = session.exec(select(models.OrderItem).where(models.OrderItem.order_id == order.id)).all()
+        recompute_order_status_preserving_payment(order, list(all_items))
     if sms_recipient and is_new_order:
         order_sms.subscribe(session, order, sms_recipient)
-    
+
+    # Snapshot before commit expires ORM objects. Automatic orders have no shared
+    # draft and are released to inventory and kitchen only by confirmed payment.
+    response = JSONResponse(content={
+        "status": "created" if is_new_order else "updated",
+        "order_id": order.id,
+        "session_id": order.session_id,
+        "customer_name": order.customer_name,
+        "payment_required": bool(order.requires_prepayment and order.kitchen_released_at is None),
+        "payment_state": order.payment_state,
+        **ordering_context,
+    })
     session.commit()
+    if ordering_mode == "automatic":
+        return response
     session.refresh(order)
 
     # Auto-deduct inventory if enabled for tenant
@@ -14610,17 +14616,7 @@ def create_order(
         table_cart_svc.remove_session_items(get_redis(), table.id, order_data.session_id.strip())
         _publish_cart_updated(table)
 
-    return JSONResponse(content={
-        "status": "created" if is_new_order else "updated",
-        "order_id": order.id,
-        "session_id": order.session_id,
-        "customer_name": order.customer_name,
-        "payment_required": bool(
-            order.requires_prepayment and order.kitchen_released_at is None
-        ),
-        "payment_state": order.payment_state,
-        **ordering_context,
-    })
+    return response
 
 
 # ============ PUBLIC: PAYMENT REQUEST & CALL WAITER ============
