@@ -1649,7 +1649,7 @@ export class MenuComponent implements OnInit, OnDestroy {
         this.tableConfirmed.set(false);
         this.expandedCommentKeys.set(new Set());
         this.lastOrderId.set(orderId);
-        this.showSuccessToast.set(true);
+        this.showSuccessToast.set(!response.schedule_conflict);
         this.changeTime(this.orderNow() ? '' : this.slots()[0] ?? '');
         this.ordersOpen.set(true);
         window.scrollTo({top: 0, behavior: 'instant'});
@@ -1666,9 +1666,13 @@ export class MenuComponent implements OnInit, OnDestroy {
           this.cart.set([]);
         }
 
-        this.checkoutAfterRefresh = response.payment_required || this.immediatePaymentRequired()
+        this.checkoutAfterRefresh = !response.schedule_conflict && (response.payment_required || this.immediatePaymentRequired())
           ? orderId : null;
         this.loadStoredOrders();
+        if (response.schedule_conflict) {
+          const original = response.scheduled_for ? this.slotLabel(response.scheduled_for) : this.translate.instant('MENU.SCHEDULE_NOW');
+          alert(this.translate.instant('MENU.SCHEDULE_RESTORED') + ' · ' + original);
+        }
       },
       error: (err) => {
         if (!current()) return;

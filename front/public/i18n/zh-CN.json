@@ -729,6 +729,7 @@
     "GO_DASHBOARD": "打开员工控制台"
   },
   "MENU": {
+    "SCHEDULE_RESTORED": "已恢复原订单。付款前请核对时间。",
     "SCHEDULE_ENABLE": "允许营业时间内预约下单（未来24小时）",
     "SCHEDULE_START": "开始制作",
     "SCHEDULE_NOW": "尽快",

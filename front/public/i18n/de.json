@@ -604,6 +604,7 @@
     "LOGOUT": "Abmelden"
   },
   "MENU": {
+    "SCHEDULE_RESTORED": "Bestellung wiederhergestellt. Bitte vor dem Bezahlen die Zeit prüfen.",
     "SCHEDULE_ENABLE": "Vorbestellungen während der Öffnungszeiten erlauben (24 Std.)",
     "SCHEDULE_START": "Zubereitung beginnt",
     "SCHEDULE_NOW": "So bald wie möglich",

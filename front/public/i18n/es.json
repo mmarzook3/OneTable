@@ -604,6 +604,7 @@
     "LOGOUT": "Cerrar sesión"
   },
   "MENU": {
+    "SCHEDULE_RESTORED": "Pedido original recuperado. Revisa la hora antes de pagar.",
     "SCHEDULE_ENABLE": "Permitir pedidos programados en horario de apertura (24 h)",
     "SCHEDULE_START": "Inicio de preparación",
     "SCHEDULE_NOW": "Lo antes posible",

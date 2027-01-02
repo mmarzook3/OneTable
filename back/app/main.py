@@ -14036,8 +14036,8 @@ def create_order(
         if existing_checkout:
             if existing_checkout.table_id != table.id:
                 raise HTTPException(status_code=409, detail="Idempotency key belongs to another table")
-            if existing_checkout.scheduled_for != order_data.scheduled_for:
-                raise HTTPException(409, "A different preparation time was already submitted")
+            if existing_checkout.session_id and existing_checkout.session_id != (order_data.session_id or "").strip():
+                raise HTTPException(409, "This checkout belongs to a different ordering session")
             if (
                 existing_checkout.ordering_point_assignment_version_snapshot is not None
                 and existing_checkout.ordering_point_assignment_version_snapshot
@@ -14054,6 +14054,8 @@ def create_order(
                 content={
                     "status": "existing",
                     "order_id": existing_checkout.id,
+                    "scheduled_for": existing_checkout.scheduled_for.isoformat() if existing_checkout.scheduled_for else None,
+                    "schedule_conflict": existing_checkout.scheduled_for != order_data.scheduled_for,
                     "session_id": existing_checkout.session_id,
                     "customer_name": existing_checkout.customer_name,
                     "payment_required": bool(

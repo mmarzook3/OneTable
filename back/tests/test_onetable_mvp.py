@@ -210,6 +210,11 @@ class TestScanakiMvp(PgClientTestCase):
         self.assertEqual(response.status_code, 200, response.text)
         oid = response.json()["order_id"]
         self.assertEqual(oid, self.client.post(url+"/order", json=data).json()["order_id"])
+        retry = self.client.post(url+"/order", json={**data, "scheduled_for": None})
+        self.assertEqual(retry.json()["order_id"], oid)
+        self.assertTrue(retry.json()["schedule_conflict"])
+        self.assertEqual(datetime.fromisoformat(retry.json()["scheduled_for"]), datetime.fromisoformat(slot))
+        self.assertEqual(self.client.post(url+"/order", json={**data, "session_id": "unrelated-session"}).status_code, 409)
         headers = _bearer_headers(self.owner)
         def feed():
             response = self.client.get("/orders", params={"kitchen_released_only": True}, headers=headers)

@@ -604,6 +604,7 @@
     "LOGOUT": "Se déconnecter"
   },
   "MENU": {
+    "SCHEDULE_RESTORED": "Commande récupérée. Vérifiez l’heure avant de payer.",
     "SCHEDULE_ENABLE": "Autoriser les commandes programmées pendant les heures d’ouverture (24 h)",
     "SCHEDULE_START": "Début de préparation",
     "SCHEDULE_NOW": "Dès que possible",
