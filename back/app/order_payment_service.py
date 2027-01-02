@@ -66,7 +66,11 @@ def release_paid_prepayment_order(order: models.Order) -> None:
         and order.status != models.OrderStatus.cancelled
         and order.payment_state != "refunded"
     ):
-        order.kitchen_released_at = order.paid_at
+        paid = order.paid_at
+        if order.scheduled_for and order.scheduled_for > (paid if paid.tzinfo else paid.replace(tzinfo=timezone.utc)):
+            order.kitchen_released_at = order.scheduled_for
+        else:
+            order.kitchen_released_at = paid
 
 
 def order_subtotal_cents(session: Session, order: models.Order) -> int:

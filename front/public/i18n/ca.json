@@ -729,6 +729,10 @@
     "GO_DASHBOARD": "Obrir el panell del personal"
   },
   "MENU": {
+    "SCHEDULE_RESTORED": "Comanda original recuperada. Revisa l’hora abans de pagar.",
+    "SCHEDULE_ENABLE": "Permet comandes programades dins l’horari (24 h)",
+    "SCHEDULE_START": "Inici de preparació",
+    "SCHEDULE_NOW": "Tan aviat com sigui possible",
     "NAV_MENU": "Menú",
     "KCAL": "Kcal verificades per ració (en blanc si es desconeixen)",
     "PHOTO_BATCH": "Fotos en lot",

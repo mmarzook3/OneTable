@@ -8,7 +8,6 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import Response
-from sqlalchemy import or_
 from sqlmodel import Session, select
 
 from . import models
@@ -19,6 +18,7 @@ from .kds_feed_cache import (
     get_kds_feed,
     wait_for_kds_feed,
 )
+from .kitchen_eligibility import kitchen_eligible_filter
 from .kitchen_stations_util import resolve_order_item_kds
 from .permissions import Permission, require_permission
 
@@ -106,10 +106,7 @@ def _build_kitchen_order_feed(
             models.Order.tenant_id == tenant_id,
             models.Order.deleted_at.is_(None),
             models.Order.status.in_(_ACTIVE_ORDER_STATUSES),
-            or_(
-                models.Order.requires_prepayment == False,  # noqa: E712
-                models.Order.kitchen_released_at.is_not(None),
-            ),
+            kitchen_eligible_filter(),
         )
         .order_by(models.Order.created_at.asc())
         .limit(limit)

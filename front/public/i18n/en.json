@@ -990,6 +990,10 @@
     "GO_DASHBOARD": "Open staff dashboard"
   },
   "MENU": {
+    "SCHEDULE_RESTORED": "Original order restored. Check its time before paying.",
+    "SCHEDULE_ENABLE": "Allow scheduled kitchen starts within opening hours (next 24 hours)",
+    "SCHEDULE_START": "Kitchen starts preparing",
+    "SCHEDULE_NOW": "As soon as possible",
     "NAV_MENU": "Menu",
     "KCAL": "Verified kcal per serving (leave blank if unknown)",
     "PHOTO_BATCH": "Bulk photos",

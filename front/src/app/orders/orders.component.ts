@@ -485,6 +485,7 @@ ModuleRegistry.registerModules([
                             <span class="order-hub-badge" data-testid="hub-fulfillment-badge">{{ hubFulfillmentLabel(order.hub_fulfillment.status) | translate }}</span>
                           }
                           <span class="order-time" [title]="formatExactTime(order.created_at)">{{ 'ORDERS.ORDER_TIME' | translate }}: {{ formatOrderTime(order.created_at) }}</span>
+                          @if (order.scheduled_for) { <strong>{{ 'MENU.SCHEDULE_START' | translate }} · {{ formatExactTime(order.scheduled_for) }}</strong> }
                         </div>
                       </div>
 
@@ -801,6 +802,7 @@ ModuleRegistry.registerModules([
                             <span class="order-hub-badge" data-testid="hub-fulfillment-badge">{{ hubFulfillmentLabel(order.hub_fulfillment.status) | translate }}</span>
                           }
                           <span class="order-time" [title]="formatExactTime(order.created_at)">{{ 'ORDERS.ORDER_TIME' | translate }}: {{ formatOrderTime(order.created_at) }}</span>
+                          @if (order.scheduled_for) { <strong>{{ 'MENU.SCHEDULE_START' | translate }} · {{ formatExactTime(order.scheduled_for) }}</strong> }
                         </div>
                       </div>
                       <div class="order-delivery-meta">

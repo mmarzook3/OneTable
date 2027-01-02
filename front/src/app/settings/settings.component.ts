@@ -1364,6 +1364,12 @@ import { MAX_IMAGE_UPLOAD_BYTES, MAX_IMAGE_UPLOAD_MB } from '../shared/image-upl
                       <p class="hint">The menu remains visible, but checkout is disabled.</p>
                     </div>
                   </div>
+                  @if (formData.ordering_mode === 'automatic') {
+                    <label class="check-label">
+                      <input type="checkbox" [(ngModel)]="formData.scheduled_ordering_enabled" name="scheduled_ordering_enabled">
+                      {{ 'MENU.SCHEDULE_ENABLE' | translate }}
+                    </label>
+                  }
                   @if (formData.ordering_paused) {
                     <div class="form-group">
                       <label for="ordering_pause_reason">Customer message</label>
@@ -3498,6 +3504,7 @@ export class SettingsComponent implements OnInit, OnDestroy {
           immediate_payment_required: settings.immediate_payment_required || false,
           ordering_mode: settings.ordering_mode || 'activation_pin',
           ordering_paused: settings.ordering_paused || false,
+          scheduled_ordering_enabled: settings.scheduled_ordering_enabled ?? false,
           ordering_pause_reason: settings.ordering_pause_reason || null,
           require_kds_online: settings.require_kds_online || false,
           kds_heartbeat_timeout_seconds: settings.kds_heartbeat_timeout_seconds || 120,

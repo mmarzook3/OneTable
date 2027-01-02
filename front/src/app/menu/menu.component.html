@@ -200,7 +200,11 @@
     }
   </nav>
 
-  @if (!orderingAllowed()) {
+  @if (!orderNow() && slots().length) {
+    <div class="ordering-unavailable-banner" role="status">
+      {{ 'MENU.SCHEDULE_START' | translate }} · {{ slotLabel(slots()[0]) }}
+    </div>
+  } @else if (!orderingAllowed()) {
   <div class="ordering-unavailable-banner" role="status">
     <strong>Menu browsing is available.</strong>
     <span>{{ orderingMessage() }}</span>
@@ -235,6 +239,7 @@
             @if (isOrderPaid(order)) { <span>{{ 'MENU.YOUR_ITEMS_PAID' | translate }}</span> }
           </div>
           <strong role="status" [attr.data-testid]="'customer-order-status-' + order.id">{{ trackingLabel(order) | translate }}</strong>
+          @if (order.scheduled_for) { <p>{{ 'MENU.SCHEDULE_START' | translate }} · {{ slotLabel(order.scheduled_for) }}</p> }
           @if (!trackingStale() && state !== 'cancelled') {
             <div class="progress-rail" aria-hidden="true">
               <i></i><i [class.future]="state === 'pending'"></i>
@@ -686,6 +691,13 @@
         </details>
       }
       } @else {
+      @if (slots().length) {
+        <label class="cart-order-notes-label" for="service-slot">{{ 'MENU.SCHEDULE_START' | translate }}</label>
+        <select class="name-input" id="service-slot" [ngModel]="scheduledFor()" (ngModelChange)="changeTime($event)" [disabled]="submitting()">
+          @if (orderNow()) { <option value="">{{ 'MENU.SCHEDULE_NOW' | translate }}</option> }
+          @for (slot of slots(); track slot) { <option [value]="slot">{{ slotLabel(slot) }}</option> }
+        </select>
+      }
       <section class="checkout-lines">
         @for (item of cart(); track getCartRenderKey(item)) {
           @if (isMyCartItem(item)) {

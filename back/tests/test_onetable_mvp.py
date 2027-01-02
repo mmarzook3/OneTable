@@ -188,6 +188,55 @@ class TestScanakiMvp(PgClientTestCase):
         ).hexdigest()
         return payload, f"t={timestamp},v1={signature}"
 
+    def test_scheduled_checkout_needs_both_payment_and_release_time(self):
+        self.tenant.scheduled_ordering_enabled = True
+        self.tenant.ordering_service_hours = {
+            d: {"open": "00:00", "close": "23:59"}
+            for d in "monday tuesday wednesday thursday friday saturday sunday".split()
+        }
+        self.session.add(self.tenant)
+        self.session.commit()
+        url = f"/menu/{self.table.token}"
+        menu = self.client.get(url).json()
+        slot = menu["scheduled_slots"][-1]
+        data = dict(items=[dict(product_id=self.product.id, source="product", quantity=1)],
+                    session_id="browser-session-1234", idempotency_key="scheduled-test-0001",
+                    ordering_point_assignment_version=menu["ordering_point_assignment_version"],
+                    location_confirmed=True, scheduled_for=slot)
+        for change in (dict(location_confirmed=False), dict(ordering_point_assignment_version=9999),
+                       dict(scheduled_for="2001-01-01T12:00:00Z"), dict(scheduled_for=slot[:19])):
+            self.assertIn(self.client.post(url+"/order", json={**data, **change}).status_code, (400,409,422))
+        response = self.client.post(url+"/order", json=data)
+        self.assertEqual(response.status_code, 200, response.text)
+        oid = response.json()["order_id"]
+        self.assertEqual(oid, self.client.post(url+"/order", json=data).json()["order_id"])
+        retry = self.client.post(url+"/order", json={**data, "scheduled_for": None})
+        self.assertEqual(retry.json()["order_id"], oid)
+        self.assertTrue(retry.json()["schedule_conflict"])
+        self.assertEqual(datetime.fromisoformat(retry.json()["scheduled_for"]), datetime.fromisoformat(slot))
+        self.assertEqual(self.client.post(url+"/order", json={**data, "session_id": "unrelated-session"}).status_code, 409)
+        headers = _bearer_headers(self.owner)
+        def feed():
+            response = self.client.get("/orders", params={"kitchen_released_only": True}, headers=headers)
+            self.assertEqual(response.status_code, 200)
+            return [row["id"] for row in response.json()]
+        self.assertNotIn(oid, feed())
+        self._start_payment(oid)
+        payload, signature = self._signed_webhook(self._webhook_event("payment_intent.succeeded", oid))
+        paid = self.client.post(f"/payments/stripe/webhook/{self.tenant.id}", content=payload,
+                                headers={"Stripe-Signature": signature})
+        self.assertEqual(paid.status_code, 200, paid.text)
+        self.assertNotIn(oid, feed())
+        order = self.session.get(models.Order, oid)
+        self.assertIsNotNone(order.paid_at)
+        self.assertEqual(order.scheduled_for, datetime.fromisoformat(slot))
+        self.assertEqual(self.client.put(f"/orders/{oid}/kitchen-status",
+            json={"status":"preparing"}, headers=headers).status_code, 409)
+        order.scheduled_for = datetime.now(timezone.utc) - timedelta(seconds=1)
+        self.session.add(order)
+        self.session.commit()
+        self.assertIn(oid, feed())
+
     def test_automatic_checkout_is_retry_safe_and_hidden_until_paid(self) -> None:
         order_id = self._create_checkout()
         duplicate_id = self._create_checkout()

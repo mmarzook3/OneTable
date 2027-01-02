@@ -15,6 +15,7 @@ from datetime import date, timedelta, datetime, time, timezone
 
 import requests
 from zoneinfo import ZoneInfo
+from .kitchen_eligibility import kitchen_eligible, kitchen_eligible_filter
 import csv
 from io import BytesIO, StringIO
 from pathlib import Path
@@ -52,6 +53,7 @@ from .settings import settings
 from .onetable_ordering import (
     normalize_ordering_mode,
     ordering_availability,
+    scheduled_slots,
     router as onetable_ordering_router,
     validate_ordering_service_hours,
 )
@@ -4332,6 +4334,8 @@ def update_tenant_settings(
             raise HTTPException(status_code=400, detail=str(exc)) from exc
     if tenant_update.ordering_paused is not None:
         tenant.ordering_paused = tenant_update.ordering_paused
+    if tenant_update.scheduled_ordering_enabled is not None:
+        tenant.scheduled_ordering_enabled = tenant_update.scheduled_ordering_enabled
     if "ordering_pause_reason" in tenant_update.model_fields_set:
         tenant.ordering_pause_reason = (
             (tenant_update.ordering_pause_reason or "").strip() or None
@@ -13322,6 +13326,8 @@ def get_menu(
         ),
         "ordering_mode": ordering_mode,
         "ordering_availability": availability,
+        "scheduled_slots": scheduled_slots(session, tenant, location=location, point=table),
+        "service_timezone": tenant.timezone or "Europe/London",
         **ordering_context,
         "tenant_public_background_color": tenant.public_background_color if tenant else None,
         # Table session status (take-away/home ordering tables do not require PIN; staff_access also skips PIN)
@@ -13667,6 +13673,7 @@ def get_current_order(
                 "session_id": sid,
                 "customer_name": active_order.customer_name if active_order.session_id == sid else None,
                 "created_at": active_order.created_at.isoformat(),
+                "scheduled_for": active_order.scheduled_for.isoformat() if active_order.scheduled_for else None,
                 "location_id": active_order.location_id,
                 "location_name": active_order.location_name_snapshot,
                 "service_point_type": active_order.service_point_type_snapshot,
@@ -14029,6 +14036,8 @@ def create_order(
         if existing_checkout:
             if existing_checkout.table_id != table.id:
                 raise HTTPException(status_code=409, detail="Idempotency key belongs to another table")
+            if existing_checkout.session_id and existing_checkout.session_id != (order_data.session_id or "").strip():
+                raise HTTPException(409, "This checkout belongs to a different ordering session")
             if (
                 existing_checkout.ordering_point_assignment_version_snapshot is not None
                 and existing_checkout.ordering_point_assignment_version_snapshot
@@ -14045,6 +14054,8 @@ def create_order(
                 content={
                     "status": "existing",
                     "order_id": existing_checkout.id,
+                    "scheduled_for": existing_checkout.scheduled_for.isoformat() if existing_checkout.scheduled_for else None,
+                    "schedule_conflict": existing_checkout.scheduled_for != order_data.scheduled_for,
                     "session_id": existing_checkout.session_id,
                     "customer_name": existing_checkout.customer_name,
                     "payment_required": bool(
@@ -14063,7 +14074,18 @@ def create_order(
     availability = ordering_availability(
         session, tenant, location=location, point=table
     )
-    if not availability["allowed"]:
+    schedule = order_data.scheduled_for
+    if schedule is not None:
+        if (ordering_mode != "automatic" or not tenant.scheduled_ordering_enabled
+                or order_data.location_confirmed is not True
+                or order_data.ordering_point_assignment_version is None
+                or schedule.tzinfo is None):
+            raise HTTPException(409, "Scheduled ordering requires a confirmed, enabled ordering point")
+        times = scheduled_slots(session, tenant, location=location, point=table)
+        if not any(datetime.fromisoformat(slot) == schedule for slot in times):
+            raise HTTPException(409, detail={"code": "SLOT_UNAVAILABLE",
+                "customer_message": "This time is no longer available. Choose another time."})
+    elif not availability["allowed"]:
         status_code = 503 if availability["code"] == "KDS_OFFLINE" else 409
         raise HTTPException(status_code=status_code, detail=availability)
 
@@ -14150,6 +14172,7 @@ def create_order(
         new_order = models.Order(
             table_id=table.id,
             tenant_id=table.tenant_id,
+            scheduled_for=schedule,
             status=models.OrderStatus.pending,
             session_id=(order_data.session_id or "").strip() or None
             if ordering_mode == "automatic"
@@ -14481,7 +14504,7 @@ def create_order(
             logger.warning(f"Inventory deduction warning for order #{order.id}: {e}")
 
     # Prepayment checkouts stay invisible to staff/KDS until a signed Stripe event releases them.
-    if not order.requires_prepayment or order.kitchen_released_at is not None:
+    if kitchen_eligible(order):
         publish_order_update(table.tenant_id, {
             "type": "new_order" if is_new_order else "items_added",
             "order_id": order.id,
@@ -15124,12 +15147,7 @@ def list_orders(
         .where(models.Order.deleted_at.is_(None))
     )
     if kitchen_released_only:
-        order_query = order_query.where(
-            or_(
-                models.Order.requires_prepayment == False,
-                models.Order.kitchen_released_at.is_not(None),
-            )
-        )
+        order_query = order_query.where(kitchen_eligible_filter())
     if active_only:
         order_query = order_query.where(
             models.Order.status.in_(
@@ -15333,6 +15351,7 @@ def list_orders(
                 if order.kitchen_released_at
                 else None
             ),
+            "scheduled_for": order.scheduled_for.isoformat() if order.scheduled_for else None,
             "requires_prepayment": bool(order.requires_prepayment),
             "payment_state": order.payment_state,
             "paid_at": order.paid_at.isoformat() if order.paid_at else None,
@@ -15372,6 +15391,11 @@ def list_orders(
     return result
 
 
+def _guard_scheduled_start(order: models.Order) -> None:
+    if order.scheduled_for and not kitchen_eligible(order):
+        raise HTTPException(409, "Scheduled order is not yet released")
+
+
 @app.put("/orders/{order_id}/status")
 def update_order_status(
     order_id: int,
@@ -15391,6 +15415,8 @@ def update_order_status(
     guest_pay_svc.assert_no_pending(session, order)
     if status_update.status == models.OrderStatus.cancelled:
         guest_pay_svc.assert_no_captured(session, order)
+    else:
+        _guard_scheduled_start(order)
 
     if order.deleted_at is not None:
         raise HTTPException(status_code=404, detail="Order not found")
@@ -15692,6 +15718,7 @@ def finish_order(
 
     if not order:
         raise HTTPException(status_code=404, detail="Order not found")
+    _guard_scheduled_start(order)
     guest_pay_svc.assert_no_pending(session, order)
 
     if order.deleted_at is not None:
@@ -16409,6 +16436,7 @@ def update_order_item_status(
     
     if not order:
         raise HTTPException(status_code=404, detail="Order not found")
+    _guard_scheduled_start(order)
     
     item = session.exec(
         select(models.OrderItem).where(
@@ -16510,6 +16538,7 @@ def update_order_kitchen_status(
         raise HTTPException(status_code=400, detail="Cancelled orders cannot be restored from Kitchen")
     if order.requires_prepayment and order.kitchen_released_at is None:
         raise HTTPException(status_code=409, detail="Order has not been released to Kitchen")
+    _guard_scheduled_start(order)
     if status_update.collection_point:
         if (status_update.status != models.OrderItemStatus.ready
                 or _order_channel_value(order) != "table" or order.delivery_integration_id):
@@ -17384,7 +17413,8 @@ def _release_paid_stripe_order(
     if was_unpaid and fulfillment_allowed:
         order.status = order_pay_svc.status_after_full_payment(session, order)
     if first_kitchen_release:
-        order.kitchen_released_at = datetime.now(timezone.utc)
+        paid_time = datetime.now(timezone.utc)
+        order.kitchen_released_at = max(paid_time, order.scheduled_for or paid_time)
     paid_marker = f"[PAID: {intent_id}]"
     if paid_marker not in (order.notes or ""):
         order.notes = f"{order.notes or ''}\n{paid_marker}".strip()
@@ -17415,7 +17445,7 @@ def _release_paid_stripe_order(
 
     table = session.get(models.Table, order.table_id) if order.table_id else None
     table_name = table.name if table else "Delivery"
-    if first_kitchen_release:
+    if first_kitchen_release and kitchen_eligible(order):
         publish_order_update(
             order.tenant_id,
             {
@@ -17455,7 +17485,7 @@ def _release_paid_stripe_order(
         },
         table_id=order.table_id,
     )
-    return order, first_kitchen_release
+    return order, first_kitchen_release and kitchen_eligible(order)
 
 
 @app.post("/orders/{order_id}/create-payment-intent")

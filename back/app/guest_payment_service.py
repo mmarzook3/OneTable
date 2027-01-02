@@ -8,6 +8,7 @@ from sqlmodel import Session, select
 import stripe
 
 from . import models, order_payment_service as payments
+from .kitchen_eligibility import kitchen_eligible
 from .order_discounts import order_level_discount_cents
 
 RESERVED = {"creating", "pending", "processing", "requires_staff_reconciliation"}
@@ -361,7 +362,7 @@ def settle(session: Session, attempt_id: str, intent: object, sid: str | None = 
         )
     return {"status": "paid", "order_id": order.id,
             "order_fully_paid": order.paid_at is not None,
-            "kitchen_released": order.kitchen_released_at is not None}
+            "kitchen_released": order.kitchen_released_at is not None and kitchen_eligible(order)}
 
 
 def webhook(session: Session, tenant_id: int, event_type: str, obj: object):
