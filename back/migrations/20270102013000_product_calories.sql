@@ -1,0 +1,2 @@
+ALTER TABLE product ADD COLUMN IF NOT EXISTS calories_kcal INTEGER
+    CHECK (calories_kcal BETWEEN 0 AND 100000);
