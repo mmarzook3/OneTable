@@ -1,0 +1,2 @@
+ALTER TABLE tenant ADD COLUMN IF NOT EXISTS scheduled_ordering_enabled BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE "order" ADD COLUMN IF NOT EXISTS scheduled_for TIMESTAMPTZ;

@@ -604,6 +604,9 @@
     "LOGOUT": "Abmelden"
   },
   "MENU": {
+    "SCHEDULE_ENABLE": "Vorbestellungen während der Öffnungszeiten erlauben (24 Std.)",
+    "SCHEDULE_START": "Zubereitung beginnt",
+    "SCHEDULE_NOW": "So bald wie möglich",
     "NAV_MENU": "Menü",
     "KCAL": "Bestätigte kcal pro Portion (sonst leer lassen)",
     "PHOTO_BATCH": "Mehrere Fotos",

@@ -8,9 +8,11 @@ from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from fastapi import HTTPException
+from sqlalchemy import or_
 from sqlmodel import Session, select
 
 from . import models
+from .kitchen_eligibility import kitchen_eligible, kitchen_eligible_filter
 
 # Agent considered online if heartbeat within this window.
 AGENT_ONLINE_SECONDS = 60
@@ -289,6 +291,8 @@ def create_job(
         order = session.get(models.Order, order_id)
         if order is None or order.tenant_id != tenant_id:
             raise HTTPException(status_code=404, detail="Order not found")
+        if jt == "kitchen" and not kitchen_eligible(order):
+            raise HTTPException(status_code=409, detail="Order has not been released to Kitchen")
 
     body = dict(payload or {})
     # Reserved server marker: manual reprints cannot impersonate an automatic job.
@@ -342,6 +346,20 @@ def list_jobs(
     return list(session.exec(q).all())
 
 
+def _printable_job_filter():
+    # An order may have been rescheduled since the job was created.
+    job = models.PrintJob
+    return or_(
+        job.job_type != "kitchen",
+        job.order_id.is_(None),
+        select(models.Order.id).where(
+            models.Order.id == job.order_id,
+            models.Order.tenant_id == job.tenant_id,
+            kitchen_eligible_filter(),
+        ).exists(),
+    )
+
+
 def claim_pending_jobs(
     session: Session,
     agent: models.PrintAgent,
@@ -355,6 +373,7 @@ def claim_pending_jobs(
             .where(
                 models.PrintJob.tenant_id == agent.tenant_id,
                 models.PrintJob.status == "pending",
+                _printable_job_filter(),
             )
             .order_by(models.PrintJob.created_at.asc())
             .limit(min(max(limit, 1), 50))
@@ -389,6 +408,7 @@ def list_claimed_jobs(
             models.PrintJob.tenant_id == agent.tenant_id,
             models.PrintJob.claimed_by_agent_id == agent.id,
             models.PrintJob.status == "claimed",
+            _printable_job_filter(),
         )
         .order_by(models.PrintJob.created_at.asc(), models.PrintJob.id.asc())
         .limit(min(max(limit, 1), 50))

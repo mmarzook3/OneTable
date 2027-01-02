@@ -2024,6 +2024,7 @@ export interface Order {
   can_request_hub_fulfillment?: boolean;
   requires_prepayment?: boolean;
   kitchen_released_at?: string | null;
+  scheduled_for?: string | null;
   payment_state?: string | null;
   location_id?: number | null;
   location_name?: string | null;
@@ -2157,6 +2158,8 @@ export interface MenuResponse {
   table_shared_cart?: boolean;
   ordering_mode?: 'activation_pin' | 'automatic' | 'menu_only';
   ordering_availability?: OrderingAvailability;
+  scheduled_slots?: string[];
+  service_timezone?: string;
   products: Product[];
   location_id?: number | null;
   location_name?: string | null;
@@ -2261,6 +2264,7 @@ export interface TenantSettings {
   immediate_payment_required?: boolean;
   ordering_mode?: 'activation_pin' | 'automatic' | 'menu_only';
   ordering_paused?: boolean;
+  scheduled_ordering_enabled?: boolean;
   ordering_pause_reason?: string | null;
   ordering_service_hours?: Record<string, unknown> | null;
   require_kds_online?: boolean;
@@ -2382,6 +2386,7 @@ export interface OrderCreate {
   idempotency_key?: string;
   ordering_point_assignment_version?: number | null;
   location_confirmed?: boolean | null;
+  scheduled_for?: string;
 }
 
 export interface OrderHistoryItem {

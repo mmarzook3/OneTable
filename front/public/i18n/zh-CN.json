@@ -729,6 +729,9 @@
     "GO_DASHBOARD": "打开员工控制台"
   },
   "MENU": {
+    "SCHEDULE_ENABLE": "允许营业时间内预约下单（未来24小时）",
+    "SCHEDULE_START": "开始制作",
+    "SCHEDULE_NOW": "尽快",
     "NAV_MENU": "菜单",
     "KCAL": "每份已核实的千卡（未知请留空）",
     "PHOTO_BATCH": "批量照片",

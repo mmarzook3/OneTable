@@ -127,6 +127,7 @@ class Tenant(SQLModel, table=True):
 
     # Scanaki dine-in ordering policy. Legacy tenants retain the staff activation/PIN flow.
     ordering_mode: str = Field(default="activation_pin", max_length=32)
+    scheduled_ordering_enabled: bool = False
     ordering_paused: bool = Field(default=False)
     ordering_pause_reason: str | None = Field(default=None, max_length=240)
     ordering_service_hours: dict | None = Field(
@@ -1825,6 +1826,7 @@ class Order(TenantMixin, table=True):
     requires_prepayment: bool = Field(default=False, index=True)
     collection_point: str | None = Field(default=None, max_length=16)
     kitchen_released_at: datetime | None = Field(default=None, index=True)
+    scheduled_for: datetime | None = Field(default=None, sa_column=Column(DateTime(timezone=True)))
     payment_state: str | None = Field(default=None, max_length=32, index=True)
     payment_amount_cents: int | None = Field(default=None, ge=0)
     # NULL means a legacy refund whose amount has not yet been reconciled.
@@ -2347,6 +2349,7 @@ class OrderItemCreate(SQLModel):
 
 
 class OrderCreate(SQLModel):
+    scheduled_for: datetime | None = None
     sms_consent: bool = False
     sms_phone: str | None = Field(default=None, max_length=32)
     items: list[OrderItemCreate]
@@ -2530,6 +2533,7 @@ class TenantUpdate(SQLModel):
     opening_hours: str | None = None  # JSON string
     immediate_payment_required: bool | None = None
     ordering_mode: str | None = None
+    scheduled_ordering_enabled: bool | None = None
     ordering_paused: bool | None = None
     ordering_pause_reason: str | None = Field(default=None, max_length=240)
     ordering_service_hours: dict | None = None

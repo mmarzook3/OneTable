@@ -35,6 +35,7 @@ interface CartItem {
 }
 
 interface PlacedOrder {
+  scheduled_for?: string | null;
   collection_point?: 'reception' | 'bar' | null;
   id: number;
   items: CartItem[];
@@ -190,7 +191,23 @@ export class MenuComponent implements OnInit, OnDestroy {
   tenantRevolutConfigured = signal(false);
   tenantHeaderBackgroundFilename = signal<string | null>(null);
   orderingMode = signal<'activation_pin' | 'automatic' | 'menu_only'>('activation_pin');
-  orderingAllowed = signal(true);
+  orderNow = signal(false);
+  slots = signal<string[]>([]);
+  scheduledFor = signal('');
+  orderingAllowed = computed(() => this.orderNow() || this.slots().length > 0);
+  serviceZone = 'Europe/London';
+  slotLabel(iso: string): string {
+    try {
+      return new Intl.DateTimeFormat(this.translate.currentLang || 'en', {
+        timeZone: this.serviceZone, weekday: 'short', day: 'numeric', month: 'short',
+        hour: '2-digit', minute: '2-digit', timeZoneName: 'short'
+      }).format(new Date(iso));
+    } catch { return iso; }
+  }
+  changeTime(value: string) {
+    this.scheduledFor.set(value);
+    this.tableConfirmed.set(false);
+  }
   orderingMessage = signal('');
   automaticMode = computed(() => this.orderingMode() === 'automatic');
   tableConfirmed = signal(false);
@@ -258,6 +275,9 @@ export class MenuComponent implements OnInit, OnDestroy {
   }
 
   private resetGuestPayment() {
+    this.changeTime('');
+    this.slots.set([]);
+    this.orderNow.set(false);
     this.ordersOpen.set(false);
     this.showPaymentModal.set(false); this.showPaymentOptions.set(false);
     this.processingPayment.set(false); this.paymentRequestSending.set(false);
@@ -573,7 +593,12 @@ export class MenuComponent implements OnInit, OnDestroy {
         this.smsAvailable.set(data.sms_available === true);
         if (!this.smsAvailable()) this.resetSms();
         this.orderingMode.set(data.ordering_mode || 'activation_pin');
-        this.orderingAllowed.set(data.ordering_availability?.allowed !== false);
+        this.orderNow.set(data.ordering_availability?.allowed !== false);
+        this.serviceZone = data.service_timezone || 'Europe/London';
+        this.slots.set(this.automaticMode() ? data.scheduled_slots ?? [] : []);
+        if (!this.slots().includes(this.scheduledFor()) && (this.scheduledFor() || !this.orderNow())) {
+          this.changeTime(this.orderNow() ? '' : this.slots()[0] ?? '');
+        }
         this.orderingMessage.set(data.ordering_availability?.customer_message || '');
         this.tenantPublicBackgroundColor.set(data.tenant_public_background_color ?? null);
         this.tenantHeaderBackgroundFilename.set(data.tenant_header_background_filename ?? null);
@@ -1603,6 +1628,7 @@ export class MenuComponent implements OnInit, OnDestroy {
       idempotency_key: this.pendingOrderIdempotencyKey,
       ordering_point_assignment_version: this.orderingPointAssignmentVersion(),
       location_confirmed: this.automaticMode() ? this.tableConfirmed() : true,
+      scheduled_for: this.scheduledFor() || undefined,
     }).subscribe({
       next: (response: any) => {
         if (!current()) return;
@@ -1624,6 +1650,7 @@ export class MenuComponent implements OnInit, OnDestroy {
         this.expandedCommentKeys.set(new Set());
         this.lastOrderId.set(orderId);
         this.showSuccessToast.set(true);
+        this.changeTime(this.orderNow() ? '' : this.slots()[0] ?? '');
         this.ordersOpen.set(true);
         window.scrollTo({top: 0, behavior: 'instant'});
         this.checkoutOpen.set(false);
@@ -1647,6 +1674,10 @@ export class MenuComponent implements OnInit, OnDestroy {
         if (!current()) return;
         this.submitting.set(false);
         const detail = err.error?.detail;
+        if (detail?.code === 'SLOT_UNAVAILABLE') {
+          this.changeTime('');
+          this.loadMenu();
+        }
         const errorMsg = typeof detail === 'string'
           ? detail
           : detail?.customer_message || 'Failed to place order.';
@@ -1801,6 +1832,7 @@ export class MenuComponent implements OnInit, OnDestroy {
             amount_remaining_cents: row.amount_remaining_cents,
             customer_payment_state: row.customer_payment_state,
             collection_point: row.collection_point,
+            scheduled_for: row.scheduled_for,
             can_pay: row.can_pay,
             can_cancel_order: row.can_cancel_order,
             payment_block_reason: row.payment_block_reason || null,

@@ -604,6 +604,9 @@
     "LOGOUT": "Se déconnecter"
   },
   "MENU": {
+    "SCHEDULE_ENABLE": "Autoriser les commandes programmées pendant les heures d’ouverture (24 h)",
+    "SCHEDULE_START": "Début de préparation",
+    "SCHEDULE_NOW": "Dès que possible",
     "NAV_MENU": "Menu",
     "KCAL": "Kcal vérifiées par portion (laisser vide si inconnu)",
     "PHOTO_BATCH": "Photos en lot",

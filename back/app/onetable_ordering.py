@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
-from datetime import datetime, time, timedelta, timezone
+from datetime import date, datetime, time, timedelta, timezone
+from functools import cache, partial
 import json
 import logging
 import os
-from typing import Annotated, Any
+from typing import Annotated, Any, Callable
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
@@ -184,6 +185,8 @@ def _within_hours(hours: dict[str, Any] | None, now: datetime) -> bool:
     local_time = now.timetz().replace(tzinfo=None)
     today = now.weekday()
     for opens, closes in _service_windows_for_day(hours, today):
+        if opens.tzinfo or closes.tzinfo:
+            return False
         if opens <= closes and opens <= local_time < closes:
             return True
         if opens > closes and local_time >= opens:
@@ -191,6 +194,8 @@ def _within_hours(hours: dict[str, Any] | None, now: datetime) -> bool:
 
     previous = (today - 1) % 7
     for opens, closes in _service_windows_for_day(hours, previous):
+        if opens.tzinfo or closes.tzinfo:
+            return False
         if opens > closes and local_time < closes:
             return True
     return False
@@ -203,24 +208,91 @@ def _as_utc(value: datetime) -> datetime:
 
 
 def _within_effective_tenant_opening_hours(
-    session: Session,
-    tenant: models.Tenant,
+    windows_for_date: Callable[[date], list[tuple[time, time]] | None],
     local_now: datetime,
-) -> bool:
+) -> bool | None:
     """Apply tenant baseline/date exceptions, including overnight carry-over."""
-    today_windows = opening_service_windows_for_date(session, tenant, local_now.date())
+    today_windows = windows_for_date(local_now.date())
     if today_windows is None:
-        return True
+        return None
     local_time = local_now.timetz().replace(tzinfo=None)
     for opens, closes in today_windows:
         if opens <= closes and opens <= local_time < closes:
             return True
         if opens > closes and local_time >= opens:
             return True
-    previous_windows = opening_service_windows_for_date(
-        session, tenant, (local_now - timedelta(days=1)).date()
-    ) or []
+    previous_windows = windows_for_date(local_now.date() - timedelta(days=1)) or []
     return any(opens > closes and local_time < closes for opens, closes in previous_windows)
+
+
+def _kds_online(session: Session, tenant: models.Tenant, checked_at: datetime) -> bool:
+    timeout = max(30, min(int(getattr(tenant, "kds_heartbeat_timeout_seconds", 120) or 120), 900))
+    cutoff = checked_at - timedelta(seconds=timeout)
+    pulse_at = latest_kds_pulse_at(tenant.id)
+    if pulse_at and pulse_at >= cutoff:
+        return True
+    devices = session.exec(
+        select(models.KitchenDevice).where(
+            models.KitchenDevice.tenant_id == tenant.id,
+            models.KitchenDevice.revoked_at.is_(None),
+        )
+    ).all()
+    return any(_as_utc(device.last_seen_at) >= cutoff for device in devices)
+
+
+class _SlotChecks:
+    """Cache only within one slot search, with kitchen liveness measured at request time."""
+
+    def __init__(
+        self,
+        session: Session,
+        tenant: models.Tenant,
+        location: models.TenantLocation | None,
+        now: datetime,
+    ) -> None:
+        self.tz = ZoneInfo(tenant.timezone or "Europe/London")
+        self.windows = cache(partial(opening_service_windows_for_date, session, tenant))
+        self.override = cache(partial(location_svc.date_override, session, location))
+        self.online = cache(partial(_kds_online, session, tenant, now))
+
+
+def scheduled_slots(
+    session: Session,
+    tenant: models.Tenant,
+    *,
+    location: models.TenantLocation | None = None,
+    point: models.Table | None = None,
+    now: datetime | None = None,
+) -> list[str]:
+    """Return venue-local kitchen starts 15 minutes to 24 elapsed hours ahead."""
+    if not getattr(tenant, "scheduled_ordering_enabled", False):
+        return []
+    if (tenant.ordering_mode or "").strip().lower() != "automatic":
+        return []
+    start = _as_utc(now or datetime.now(timezone.utc))
+    try:
+        checks = _SlotChecks(session, tenant, location, start)
+    except (KeyError, ValueError):
+        return []
+
+    step = timedelta(minutes=15)
+    earliest = start + step
+    candidate = earliest.replace(minute=earliest.minute // 15 * 15, second=0, microsecond=0)
+    if candidate < earliest:
+        candidate += step
+    slots = []
+    # Advance in UTC so gaps are skipped and repeated wall times have distinct offsets.
+    end = start + timedelta(hours=24)
+    while candidate <= end:
+        decision = ordering_availability(
+            session, tenant, location=location, point=point, now=candidate, _slots=checks
+        )
+        if decision["allowed"]:
+            slots.append(decision["checked_at"])
+        elif decision["code"] not in {"LOCATION_CLOSED", "OUTSIDE_SERVICE_HOURS"}:
+            return []
+        candidate += step
+    return slots
 
 
 def ordering_availability(
@@ -230,11 +302,12 @@ def ordering_availability(
     now: datetime | None = None,
     location: models.TenantLocation | None = None,
     point: models.Table | None = None,
+    _slots: _SlotChecks | None = None,
 ) -> dict[str, Any]:
     """Return the public ordering decision and an explanation suitable for UI/API use."""
     mode = normalize_ordering_mode(getattr(tenant, "ordering_mode", None))
     try:
-        tz = ZoneInfo(tenant.timezone or "Europe/London")
+        tz = _slots.tz if _slots else ZoneInfo(tenant.timezone or "Europe/London")
     except (KeyError, ValueError):
         tz = timezone.utc
     local_now = (now or datetime.now(timezone.utc)).astimezone(tz)
@@ -294,7 +367,10 @@ def ordering_availability(
         )
         return result
 
-    exception = location_svc.date_override(session, location, local_now.date())
+    exception = (
+        _slots.override(local_now.date())
+        if _slots else location_svc.date_override(session, location, local_now.date())
+    )
     if exception is not None and exception.is_closed:
         result.update(
             allowed=False,
@@ -309,12 +385,13 @@ def ordering_availability(
             if exception is not None and exception.opening_hours is not None
             else location_svc.effective_hours(tenant, location, kind="opening")
         )
-        opening_allowed = _within_hours(opening_hours, local_now)
+        opening_allowed = _within_hours(opening_hours, local_now) if opening_hours else None
     else:
         opening_allowed = _within_effective_tenant_opening_hours(
-            session, tenant, local_now
+            _slots.windows if _slots else partial(opening_service_windows_for_date, session, tenant),
+            local_now,
         )
-    if not opening_allowed:
+    if opening_allowed is False:
         result.update(
             allowed=False,
             code="LOCATION_CLOSED",
@@ -327,7 +404,7 @@ def ordering_availability(
         if exception is not None and exception.ordering_hours is not None
         else location_svc.effective_hours(tenant, location, kind="ordering")
     )
-    if not _within_hours(hours, local_now):
+    if (_slots and opening_allowed is None and not hours) or not _within_hours(hours, local_now):
         result.update(
             allowed=False,
             code="OUTSIDE_SERVICE_HOURS",
@@ -337,18 +414,7 @@ def ordering_availability(
         return result
 
     if bool(getattr(tenant, "require_kds_online", False)):
-        timeout = max(30, min(int(getattr(tenant, "kds_heartbeat_timeout_seconds", 120) or 120), 900))
-        cutoff = datetime.now(timezone.utc) - timedelta(seconds=timeout)
-        pulse_at = latest_kds_pulse_at(tenant.id)
-        devices = session.exec(
-            select(models.KitchenDevice).where(
-                models.KitchenDevice.tenant_id == tenant.id,
-                models.KitchenDevice.revoked_at.is_(None),
-            )
-        ).all()
-        online = bool(pulse_at and pulse_at >= cutoff) or any(
-            _as_utc(device.last_seen_at) >= cutoff for device in devices
-        )
+        online = _slots.online() if _slots else _kds_online(session, tenant, datetime.now(timezone.utc))
         result["kds_online"] = online
         if not online:
             result.update(
