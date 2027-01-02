@@ -133,11 +133,12 @@ def _active_promos(
     tenant_id: int,
     channel: str | None = None,
     now_utc: datetime | None = None,
+    enabled: list[models.PricePromotion] | None = None,
 ) -> list[models.PricePromotion]:
     tenant = session.get(models.Tenant, tenant_id)
     local_now = _tenant_now(tenant, now_utc)
     out: list[models.PricePromotion] = []
-    for promo in list_enabled_promos(session, tenant_id):
+    for promo in (enabled if enabled is not None else list_enabled_promos(session, tenant_id)):
         if promo.promo_type != PROMO_TYPE_PERCENT_OFF_CATEGORY:
             continue
         if not _channel_ok(promo, channel):
@@ -195,7 +196,22 @@ def checkout_promos(
     return eligible
 
 
+def menu_offers(session: Session, tenant_id: int):
+    """Use one tenant-scoped read and one eligibility window per menu request."""
+    enabled = list_enabled_promos(session, tenant_id)
+    active = _active_promos(session, tenant_id=tenant_id, channel=models.OrderChannel.table.value, enabled=enabled)
+    return (
+        [p for p in active if not p.code and not p.requires_category],
+        _banners(active),
+        any(p.code or p.requires_category for p in enabled),
+    )
+
+
 def public_banners(session: Session, tenant_id: int) -> list[dict[str, Any]]:
+    return _banners(_active_promos(session, tenant_id=tenant_id, channel=models.OrderChannel.table.value))
+
+
+def _banners(active: list[models.PricePromotion]) -> list[dict[str, Any]]:
     return [
         {
             "name": p.name,
@@ -204,7 +220,7 @@ def public_banners(session: Session, tenant_id: int) -> list[dict[str, Any]]:
             "percent_off": p.percent_off,
             "code_required": bool(p.code),
         }
-        for p in _active_promos(session, tenant_id=tenant_id, channel=models.OrderChannel.table.value)
+        for p in active
         if p.show_banner
     ]
 

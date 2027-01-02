@@ -8,6 +8,7 @@ import time
 from types import SimpleNamespace
 from unittest.mock import patch
 
+from sqlalchemy import event
 from sqlmodel import select
 
 from pg_client_mixin import PgClientTestCase
@@ -302,6 +303,66 @@ class TestScanakiMvp(PgClientTestCase):
         self.session.add(order)
         self.session.commit()
         self.assertIn(oid, feed())
+
+    def test_new_checkout_combines_matching_lines_without_reloading_the_order(self):
+        url = f"/menu/{self.table.token}/order"
+        item = {"product_id": self.product.id, "source": "product", "quantity": 1}
+        body = {"items": [item, {**item, "quantity": 2}, {**item, "notes": "No onions"}],
+                "session_id": "independent-guest", "idempotency_key": "fast-order-retry",
+                "customer_name": "Guest", "location_confirmed": True}
+        reads = []
+
+        def record(conn, cursor, statement, *args):
+            if statement.lstrip().upper().startswith("SELECT"):
+                reads.append(" ".join(statement.lower().split()))
+
+        event.listen(self.connection, "before_cursor_execute", record)
+        try:
+            response = self.client.post(url, json=body)
+        finally:
+            event.remove(self.connection, "before_cursor_execute", record)
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertFalse(any(" from orderitem " in q or ' from "order" where "order".id =' in q for q in reads))
+        checkout = response.json()
+        self.assertTrue(checkout["payment_required"])
+        self.assertEqual(checkout["customer_name"], "Guest")
+        retry = self.client.post(url, json=body)
+        self.assertEqual(retry.json()["order_id"], checkout["order_id"])
+        self.assertEqual(self.client.post(url, json={**body, "session_id": "other-browser"}).status_code, 409)
+        lines = self.session.exec(select(models.OrderItem).where(
+            models.OrderItem.order_id == checkout["order_id"])).all()
+        self.assertEqual({line.notes: line.quantity for line in lines}, {None: 3, "No onions": 1})
+        self.assertEqual(sum(line.price_cents * line.quantity for line in lines), 5180)
+
+    def test_menu_batches_catalog_and_promotion_reads(self):
+        provider = models.Provider(name="Sample supplier", tenant_id=self.tenant.id)
+        self.session.add(provider)
+        self.session.flush()
+        for i in range(4):
+            catalog = models.ProductCatalog(name=f"Tea {i}", normalized_name=f"tea {i}")
+            self.session.add(catalog)
+            self.session.flush()
+            supplier = models.ProviderProduct(catalog_id=catalog.id, provider_id=provider.id,
+                external_id=f"item{i}", name=catalog.name, image_filename=f"tea{i}.png")
+            self.session.add(supplier)
+            self.session.flush()
+            self.session.add(models.TenantProduct(tenant_id=self.tenant.id, catalog_id=catalog.id,
+                provider_product_id=supplier.id, name=catalog.name, price_cents=300+i))
+        self.session.commit()
+        reads = []
+
+        def record(conn, cursor, statement, *args):
+            reads.append(" ".join(statement.lower().split()))
+
+        event.listen(self.connection, "before_cursor_execute", record)
+        try:
+            response = self.client.get(f"/menu/{self.table.token}")
+        finally:
+            event.remove(self.connection, "before_cursor_execute", record)
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(len(response.json()["products"]), 5)
+        for table in ("productcatalog", "providerproduct", "provider", "price_promotion"):
+            self.assertEqual(sum(f" from {table} " in q for q in reads), 1, table)
 
     def test_automatic_checkout_is_retry_safe_and_hidden_until_paid(self) -> None:
         order_id = self._create_checkout()
