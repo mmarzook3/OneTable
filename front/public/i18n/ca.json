@@ -729,6 +729,7 @@
     "GO_DASHBOARD": "Obrir el panell del personal"
   },
   "MENU": {
+    "NAV_MENU": "Menú",
     "KCAL": "Kcal verificades per ració (en blanc si es desconeixen)",
     "PHOTO_BATCH": "Fotos en lot",
     "PHOTO_HINT": "Usa noms de producte. Es conserven les fotos existents.",

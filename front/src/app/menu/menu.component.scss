@@ -193,7 +193,7 @@ $cart-collapsed-height: 72px;
 .menu-page {
   min-height: 100vh;
   background: var(--color-bg);
-  padding-bottom: calc(#{$cart-collapsed-height} + env(safe-area-inset-bottom) + 20px);
+  padding-bottom: calc(#{$cart-collapsed-height} + env(safe-area-inset-bottom) + 92px);
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
@@ -3157,7 +3157,7 @@ $cart-collapsed-height: 72px;
   padding: 1.25rem 1rem;
 }
 
-.customer-orders-section:not(:has(.order-tracker-card)):not(:has(.history-card)) {
+.customer-orders-section:not(:has(.order-tracker-card, .history-card, .tracking-notice)) {
   display: none;
 }
 
@@ -3317,7 +3317,7 @@ $cart-collapsed-height: 72px;
 
   &:not(.expanded) {
     margin: 0 auto;
-    bottom: calc(10px + env(safe-area-inset-bottom));
+    bottom: calc(74px + env(safe-area-inset-bottom));
     padding: 0;
     width: min(94%, 540px);
     max-height: none;

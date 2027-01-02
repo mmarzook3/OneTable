@@ -110,6 +110,7 @@
   </header>
 
   <!-- Sticky Category Navigation -->
+  @if (!ordersOpen()) {
   <nav class="category-nav" [inert]="checkoutOpen()" data-testid="ordering-menu-discovery">
     <div class="menu-search-row">
       <label for="ordering-menu-search">{{ 'MENU.SEARCH_MENU' | translate }}</label>
@@ -206,7 +207,14 @@
   </div>
   }
 
+  }
   <main class="menu-content" [inert]="checkoutOpen()">
+    @if (ordersOpen()) {
+      <h2>{{ 'MENU.YOUR_ORDERS' | translate }}</h2>
+      @if (!placedOrders().length && !orderHistory().length && !trackingStale()) {
+        <p>{{ 'MENU.NO_ORDER_HISTORY' | translate }}</p>
+      }
+    }
     <!-- Current order & status (always show this section so client sees ordered/processed state) -->
     <section class="customer-orders-section" aria-label="Your orders">
       @if (trackingStale()) {
@@ -378,6 +386,7 @@
     </section>
   </section>
 
+    @if (!ordersOpen()) {
     @if (availableCategories().length > 1 && !selectedCategory() && !searchQuery().trim() && selectedQuickFilter() === 'all') {
       <section class="discovery" data-testid="category-gallery">
         @for (category of availableCategories(); track category) {
@@ -530,6 +539,7 @@
       </div>
       }
     </section>
+    }
     <div class="guest-links">
       <a href="/customer/login" target="_blank" rel="noopener noreferrer">{{ 'CUSTOMER_AUTH.GO_LOGIN' | translate }}</a>
       @if (loyaltyUrl()) {
@@ -537,6 +547,11 @@
       }
     </div>
   </main>
+  @if (!cartExpanded() && !selectedProduct() && !productToAddWithQuestions() && !showPaymentOptions() && !showPaymentModal()) {
+    <app-guest-navigation [ordersOpen]="ordersOpen()" [loyalty]="loyaltyUrl()" [hasBasket]="cart().length > 0"
+      [count]="getTotalItems()" [active]="activeOrders().length" [ready]="hasReady()"
+      (menu)="showGuestOrders(false)" (orders)="showGuestOrders(true)" (basket)="cartExpanded.set(true)" />
+  }
 
   <!-- Bottom Sheet Cart -->
   @if (cart().length > 0) {

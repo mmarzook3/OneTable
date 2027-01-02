@@ -604,6 +604,7 @@
     "LOGOUT": "Se déconnecter"
   },
   "MENU": {
+    "NAV_MENU": "Menu",
     "KCAL": "Kcal vérifiées par portion (laisser vide si inconnu)",
     "PHOTO_BATCH": "Photos en lot",
     "PHOTO_HINT": "Utilisez les noms des produits. Les photos existantes sont conservées.",

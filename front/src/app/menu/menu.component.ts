@@ -6,6 +6,7 @@ import { ActivatedRoute } from '@angular/router';
 import { Subscription, timeout } from 'rxjs';
 import { ApiService, Product, ProductQuestion, OrderItemCreate, OrderHistoryItem, TableCartResponse } from '../services/api.service';
 import { AudioService } from '../services/audio.service';
+import { GuestNavigationComponent } from './guest-navigation.component';
 import { servingGroups, servingLabel } from './servings';
 import { menuBrand } from '../shared/menu-brand';
 import { environment } from '../../environments/environment';
@@ -54,7 +55,7 @@ type MenuQuickFilter = 'all' | 'offers' | 'vegetarian' | 'vegan' | 'gluten_free'
 @Component({
   selector: 'app-menu',
   standalone: true,
-  imports: [CommonModule, FormsModule, FocusFirstInputDirective, LanguagePickerComponent, TranslateModule, SlicePipe],
+  imports: [CommonModule, FormsModule, FocusFirstInputDirective, LanguagePickerComponent, TranslateModule, SlicePipe, GuestNavigationComponent],
   templateUrl: './menu.component.html',
   styleUrl: './menu.component.scss'
 })
@@ -222,6 +223,19 @@ export class MenuComponent implements OnInit, OnDestroy {
   showSuccessToast = signal(false);
   lastOrderId = signal(0);
   ordersExpanded = signal(true);
+  ordersOpen = signal(false);
+  activeOrders = computed(() => this.placedOrders().filter(o => !['cancelled','completed','delivered'].includes(this.getTrackingStatus(o))));
+  hasReady = computed(() => !this.trackingStale() && this.activeOrders().some(o => this.getTrackingStatus(o) === 'ready'));
+  showGuestOrders(open: boolean) {
+    this.ordersOpen.set(open);
+    if (open) {
+      this.ordersExpanded.set(true);
+      this.refreshTracking();
+    } else {
+      this.clearAllMenuFilters();
+    }
+    window.scrollTo({top: 0, behavior: 'instant'});
+  }
   menuExpanded = signal(true);
   private notesSyncTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
@@ -244,6 +258,7 @@ export class MenuComponent implements OnInit, OnDestroy {
   }
 
   private resetGuestPayment() {
+    this.ordersOpen.set(false);
     this.showPaymentModal.set(false); this.showPaymentOptions.set(false);
     this.processingPayment.set(false); this.paymentRequestSending.set(false);
     this.paymentSuccess.set(false); this.customerItemCheckout.set(false);
@@ -1609,6 +1624,8 @@ export class MenuComponent implements OnInit, OnDestroy {
         this.expandedCommentKeys.set(new Set());
         this.lastOrderId.set(orderId);
         this.showSuccessToast.set(true);
+        this.ordersOpen.set(true);
+        window.scrollTo({top: 0, behavior: 'instant'});
         this.checkoutOpen.set(false);
         this.cartExpanded.set(false);
         setTimeout(() => this.showSuccessToast.set(false), 3000);
