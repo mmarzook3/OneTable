@@ -604,6 +604,8 @@
     "LOGOUT": "Abmelden"
   },
   "MENU": {
+    "SAVINGS": "Sie sparen",
+    "PROMO_RETRY": "Code und Warenkorb prüfen oder Code löschen und erneut bestätigen.",
     "SCHEDULE_RESTORED": "Bestellung wiederhergestellt. Bitte vor dem Bezahlen die Zeit prüfen.",
     "SCHEDULE_ENABLE": "Vorbestellungen während der Öffnungszeiten erlauben (24 Std.)",
     "SCHEDULE_START": "Zubereitung beginnt",
@@ -1815,6 +1817,23 @@
     "EXPORT_PVA_EXCEL": "Vergleich exportieren (Excel)",
     "EXPORT_PVA_FAILED": "Export geplant vs. gestempelt fehlgeschlagen.",
     "EXPORT_FAILED": "Export des Plans fehlgeschlagen."
+  },
+  "PROMO_EDITOR": {
+    "RULES": "Der Rabatt gilt für alle Artikel der gewählten Kategorie. Ein Kombiangebot erfordert zusätzlich einen Artikel der anderen Kategorie. Kombis und Codes gelten nur für QR-Bestellungen am Tisch. Pro Artikel gilt nur der höchste Rabatt.",
+    "REQUIRES": "Zusätzlich erforderliche Kategorie (optional)",
+    "CODE": "Code (optional)",
+    "BANNER": "Aktionsnamen im QR-Menü anzeigen. Keine Codes im Namen verwenden.",
+    "TERMS": "Bedingungen",
+    "PUBLIC": "Menübanner",
+    "WITH": "Erfordert einen Artikel aus",
+    "USE_CODE": "Code erforderlich",
+    "TABLE": "QR / Tisch",
+    "DELIVERY": "Lieferung",
+    "MARKETPLACE": "Marktplatz",
+    "INVALID_CODE": "Maximal 32 Zeichen aus A–Z, 0–9, _ und - verwenden.",
+    "DISTINCT": "Für den erforderlichen Artikel eine andere Kategorie wählen.",
+    "PRIVATE": "Code aus dem öffentlichen Namen entfernen.",
+    "INVALID_PERCENT": "Eine ganze Prozentzahl von 1 bis 100 eingeben."
   },
   "SETTINGS": {
     "TITLE": "Einstellungen",

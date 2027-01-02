@@ -1739,7 +1739,21 @@ $cart-collapsed-height: 72px;
   span { overflow-wrap: anywhere; }
   small { display: block; color: var(--ordering-muted); }
 }
-.receipt-choice input { width: 20px; height: 20px; flex: none; }
+.receipt-choice input[type=checkbox] { width: 20px; height: 20px; flex: none; }
+#promo-code { flex: 1; min-width: 0; margin: 0; }
+.offer-banner {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: .4rem .8rem;
+  overflow-wrap: anywhere;
+  color: #55240e;
+  background: #ffedcf;
+  border-inline-start: 5px solid #ae491a;
+  border-radius: 12px;
+  padding: 1rem;
+  margin-bottom: 1rem;
+}
 
 .cart-expanded-content {
   padding: 0 var(--space-4);

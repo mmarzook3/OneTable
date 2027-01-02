@@ -392,6 +392,16 @@
   </section>
 
     @if (!ordersOpen()) {
+    @for (offer of banners(); track $index) {
+      <aside class="offer-banner">
+        <strong>{{ offer.name }} · −{{offer.percent_off}}%</strong>
+        <span>{{offer.category}}</span>
+        @if (offer.requires_category) {
+          <small>{{ 'PROMO_EDITOR.WITH' | translate }} {{offer.requires_category}}</small>
+        }
+        @if (offer.code_required) { <small>{{ 'PROMO_EDITOR.USE_CODE' | translate }}</small> }
+      </aside>
+    }
     @if (availableCategories().length > 1 && !selectedCategory() && !searchQuery().trim() && selectedQuickFilter() === 'all') {
       <section class="discovery" data-testid="category-gallery">
         @for (category of availableCategories(); track category) {
@@ -699,8 +709,8 @@
         </select>
       }
       <section class="checkout-lines">
-        @for (item of cart(); track getCartRenderKey(item)) {
-          @if (isMyCartItem(item)) {
+        @for (item of checkoutItems(); track getCartRenderKey(item)) {
+            @let unit = quote()?.unit_prices?.[$index] ?? item.product.price_cents;
             <div>
               <span>{{ item.quantity }} × {{ guestLabel(item.product.name) }}
                 @if (formatCustomizationSummary(item.customization_answers, item.customization_summary); as choices) {
@@ -708,11 +718,27 @@
                 }
                 @if (item.notes) { <small>{{ item.notes }}</small> }
               </span>
-              <strong>{{ formatPrice(item.product.price_cents * item.quantity) }}</strong>
+              <strong>
+                @if (unit < item.product.price_cents) { <s>{{ formatPrice(item.product.price_cents * item.quantity) }}</s> }
+                {{ formatPrice(unit * item.quantity) }}
+              </strong>
             </div>
-          }
         }
       </section>
+      @if (promotionCheckout()) {
+        <label for="promo-code" class="cart-order-notes-label">{{ 'PROMO_EDITOR.CODE' | translate }}</label>
+        <div class="receipt-choice">
+          <input class="name-input" id="promo-code" maxlength="32" [disabled]="submitting()" autocomplete="off"
+            [ngModel]="promoCode" (ngModelChange)="promoCode=$event; invalidateQuote()" (keydown.enter)="reviewOffer()">
+          <button type="button" class="btn-secondary apply-code" [disabled]="submitting() || quoting()" (click)="reviewOffer()">
+            {{ (quoting() ? 'COMMON.LOADING' : 'COMMON.CONFIRM') | translate }}
+          </button>
+        </div>
+        @if (quoteError()) { <p role="alert">{{ 'MENU.PROMO_RETRY' | translate }}</p> }
+        @if (quote() && checkoutTotal() < getTotal()) {
+          <p role="status">{{ 'MENU.SAVINGS' | translate }} · {{ formatPrice(getTotal() - checkoutTotal()) }}</p>
+        }
+      }
       <div class="cart-order-notes">
         <label class="cart-order-notes-label" for="cart-order-notes">{{ 'MENU.ORDER_NOTES' | translate }}</label>
         <textarea id="cart-order-notes" class="cart-comment-input" rows="2" [(ngModel)]="orderNotes"
@@ -742,13 +768,13 @@
       <div class="cart-totals">
         <div class="cart-total-row">
           <span>{{ (sharedCartEnabled() ? 'MENU.YOUR_ITEMS_TOTAL' : 'COMMON.TOTAL') | translate }}</span>
-          <span class="cart-grand-total">{{ formatPrice(getTotal()) }}</span>
+          <span class="cart-grand-total" aria-live="polite">{{ formatPrice(checkoutTotal()) }}</span>
         </div>
       </div>
 
       @if (automaticMode()) {
       <label class="table-confirmation">
-        <input type="checkbox" [checked]="tableConfirmed()" [disabled]="submitting()"
+        <input type="checkbox" [checked]="tableConfirmed()" [disabled]="submitting() || (promotionCheckout() && !quote())"
           (change)="tableConfirmed.set($any($event.target).checked)" />
         <span>{{ 'MENU.CONFIRM_TABLE' | translate:{ table: tableName() + (locationName() ? ' (' + locationName() + ')' : '') } }}</span>
       </label>
@@ -763,14 +789,14 @@
       </button>
     } @else {
       <button class="place-order-btn" (click)="submitOrder()"
-        [disabled]="submitting() || smsInvalid() || !getTotalItems() || !orderingAllowed() || (automaticMode() && !tableConfirmed())">
+        [disabled]="submitting() || smsInvalid() || !getTotalItems() || !orderingAllowed() || (automaticMode() && !tableConfirmed()) || (promotionCheckout() && !quote())">
         @if (submitting()) {
         <span class="btn-loading">
           <span class="spinner-small"></span>
           {{ 'COMMON.LOADING' | translate }}
         </span>
         } @else {
-        {{ (placedOrders().length > 0 ? 'MENU.ADD_TO_ORDER' : 'MENU.PLACE_ORDER') | translate }} · {{ formatPrice(getTotal()) }}
+        {{ (placedOrders().length > 0 ? 'MENU.ADD_TO_ORDER' : 'MENU.PLACE_ORDER') | translate }} · {{ formatPrice(checkoutTotal()) }}
         }
       </button>
     }

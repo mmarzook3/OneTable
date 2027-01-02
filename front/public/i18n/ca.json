@@ -729,6 +729,8 @@
     "GO_DASHBOARD": "Obrir el panell del personal"
   },
   "MENU": {
+    "SAVINGS": "Estalvies",
+    "PROMO_RETRY": "Comprova el codi i la cistella o esborra el codi i confirma de nou.",
     "SCHEDULE_RESTORED": "Comanda original recuperada. Revisa l’hora abans de pagar.",
     "SCHEDULE_ENABLE": "Permet comandes programades dins l’horari (24 h)",
     "SCHEDULE_START": "Inici de preparació",
@@ -1984,6 +1986,23 @@
     "EXPORT_PVA_EXCEL": "Exportar comparació (Excel)",
     "EXPORT_PVA_FAILED": "No s’ha pogut exportar planificat vs fitxat.",
     "EXPORT_FAILED": "No s’ha pogut exportar el pla."
+  },
+  "PROMO_EDITOR": {
+    "RULES": "El descompte s’aplica a tots els articles de la categoria triada. El combo també requereix un article de l’altra categoria. Els combos i els codis només s’apliquen a comandes per QR a taula. Només s’aplica el descompte més alt per article.",
+    "REQUIRES": "Categoria addicional requerida (opcional)",
+    "CODE": "Codi (opcional)",
+    "BANNER": "Mostra el nom de la promoció a la carta QR. No incloguis codis al nom.",
+    "TERMS": "Condicions",
+    "PUBLIC": "Anunci a la carta",
+    "WITH": "Cal un article de",
+    "USE_CODE": "Codi requerit",
+    "TABLE": "QR / Taula",
+    "DELIVERY": "Lliurament",
+    "MARKETPLACE": "Mercat",
+    "INVALID_CODE": "Utilitza fins a 32 caràcters d’A–Z, 0–9, _ i -.",
+    "DISTINCT": "Tria una altra categoria per a l’article requerit.",
+    "PRIVATE": "Treu el codi del nom públic.",
+    "INVALID_PERCENT": "Introdueix un percentatge enter de l’1 al 100."
   },
   "SETTINGS": {
     "TITLE": "Configuració",

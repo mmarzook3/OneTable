@@ -2,7 +2,8 @@ import { Component, inject, OnInit, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { TranslateModule } from '@ngx-translate/core';
-import { ApiService, PricePromotion } from '../services/api.service';
+import { Observable } from 'rxjs';
+import { ApiService, PricePromotion, PricePromotionCreate } from '../services/api.service';
 
 @Component({
   selector: 'app-promo-settings',
@@ -12,7 +13,7 @@ import { ApiService, PricePromotion } from '../services/api.service';
     <div class="section" data-testid="settings-promos-section">
       <div class="section-header">
         <h2>{{ 'SETTINGS.PROMOS_TITLE' | translate }}</h2>
-        <p>{{ 'SETTINGS.PROMOS_SUBTITLE' | translate }}</p>
+        <p>{{ 'PROMO_EDITOR.RULES' | translate }}</p>
       </div>
 
       @if (loading()) {
@@ -21,38 +22,56 @@ import { ApiService, PricePromotion } from '../services/api.service';
         <div class="form-grid create-form" data-testid="promo-create-form">
           <label>
             <span>{{ 'SETTINGS.PROMOS_NAME' | translate }}</span>
-            <input type="text" [(ngModel)]="draftName" />
+            <input type="text" required maxlength="120" [(ngModel)]="draftName" />
           </label>
           <label>
             <span>{{ 'SETTINGS.PROMOS_PERCENT' | translate }}</span>
-            <input type="number" min="1" max="100" [(ngModel)]="draftPercent" />
+            <input type="number" required min="1" max="100" step="1" [(ngModel)]="draftPercent" />
           </label>
           <label>
             <span>{{ 'SETTINGS.PROMOS_CATEGORY' | translate }}</span>
             <input
               type="text"
+              required maxlength="120"
               [(ngModel)]="draftCategory"
               [placeholder]="'SETTINGS.PROMOS_CATEGORY_HINT' | translate"
             />
           </label>
           <label>
+            <span>{{ 'PROMO_EDITOR.REQUIRES' | translate }}</span>
+            <input type="text" maxlength="120" [(ngModel)]="draftRequires" data-testid="promo-requires-category" />
+          </label>
+          <label>
+            <span>{{ 'PROMO_EDITOR.CODE' | translate }}</span>
+            <input type="text" maxlength="32" [(ngModel)]="draftCode" data-testid="promo-code"
+              autocapitalize="characters" spellcheck="false" />
+          </label>
+          <label>
             <span>{{ 'SETTINGS.PROMOS_CHANNELS' | translate }}</span>
-            <select [(ngModel)]="draftChannels">
+            <select [disabled]="conditional" [ngModel]="conditional ? 'table' : draftChannels"
+              (ngModelChange)="draftChannels = $event">
               <option value="">{{ 'SETTINGS.PROMOS_CHANNELS_ALL' | translate }}</option>
-              <option value="table">table</option>
-              <option value="satisfecho_delivery">satisfecho_delivery</option>
-              <option value="marketplace">marketplace</option>
+              @for (channel of channels; track channel) {
+                <option [value]="channel">{{ channelLabels[channel] | translate }}</option>
+              }
             </select>
           </label>
           <label>
             <span>{{ 'SETTINGS.PROMOS_START_TIME' | translate }}</span>
-            <input type="text" [(ngModel)]="draftStartTime" placeholder="HH:MM" />
+            <input type="time" [(ngModel)]="draftStartTime" />
           </label>
           <label>
             <span>{{ 'SETTINGS.PROMOS_END_TIME' | translate }}</span>
-            <input type="text" [(ngModel)]="draftEndTime" placeholder="HH:MM" />
+            <input type="time" [(ngModel)]="draftEndTime" />
           </label>
         </div>
+        <label class="banner">
+          <input type="checkbox" [(ngModel)]="draftBanner" data-testid="promo-show-banner" />
+          {{ 'PROMO_EDITOR.BANNER' | translate }}
+        </label>
+        @if (validationError(); as message) {
+          <p class="error" role="alert">{{ message | translate }}</p>
+        }
         <div class="actions">
           <button
             type="button"
@@ -64,7 +83,7 @@ import { ApiService, PricePromotion } from '../services/api.service';
             {{ saving() ? ('COMMON.SAVING' | translate) : ('SETTINGS.PROMOS_CREATE' | translate) }}
           </button>
           @if (error()) {
-            <span class="error">{{ error() }}</span>
+            <span class="error" role="alert">{{ 'COMMON.API_REQUEST_FAILED' | translate }}</span>
           }
           @if (ok()) {
             <span class="ok">{{ 'COMMON.SUCCESS' | translate }}</span>
@@ -72,15 +91,16 @@ import { ApiService, PricePromotion } from '../services/api.service';
         </div>
 
         <h3>{{ 'SETTINGS.PROMOS_LIST' | translate }}</h3>
-        @if (promos().length === 0) {
+        @if (!promos().length && !error()) {
           <p class="hint">{{ 'SETTINGS.PROMOS_EMPTY' | translate }}</p>
         } @else {
+          <div class="table-wrap">
           <table class="data-table" data-testid="promo-list">
             <thead>
               <tr>
                 <th>{{ 'SETTINGS.PROMOS_NAME' | translate }}</th>
                 <th>{{ 'SETTINGS.PROMOS_PERCENT' | translate }}</th>
-                <th>{{ 'SETTINGS.PROMOS_CATEGORY' | translate }}</th>
+                <th>{{ 'PROMO_EDITOR.TERMS' | translate }}</th>
                 <th>{{ 'SETTINGS.PROMOS_ENABLED' | translate }}</th>
                 <th></th>
               </tr>
@@ -88,13 +108,33 @@ import { ApiService, PricePromotion } from '../services/api.service';
             <tbody>
               @for (p of promos(); track p.id) {
                 <tr [class.disabled-row]="!p.enabled">
-                  <td>{{ p.name }}</td>
-                  <td>{{ p.percent_off }}%</td>
-                  <td>{{ p.category }}</td>
+                  <td>
+                    {{ p.name }}
+                    @if (p.show_banner) { <div>{{ 'PROMO_EDITOR.PUBLIC' | translate }}</div> }
+                  </td>
+                  <td><strong>−{{ p.percent_off }}%</strong> · {{ p.category }}</td>
+                  <td>
+                    @if (p.requires_category) {
+                      <div>{{ 'PROMO_EDITOR.WITH' | translate }} <strong>{{ p.requires_category }}</strong></div>
+                    }
+                    @if (p.code) {
+                      <div>{{ 'PROMO_EDITOR.USE_CODE' | translate }} <code dir="ltr">{{ p.code }}</code></div>
+                    }
+                    @for (channel of p.channels; track channel; let last = $last) {
+                      {{ channelLabels[channel] ? (channelLabels[channel] | translate) : channel }}{{ last ? '' : ', ' }}
+                    } @empty {
+                      {{ 'SETTINGS.PROMOS_CHANNELS_ALL' | translate }}
+                    }
+                    @if (p.start_time_local || p.end_time_local) {
+                      <div dir="ltr">{{ p.start_time_local || '…' }} – {{ p.end_time_local || '…' }}</div>
+                    }
+                  </td>
                   <td>
                     <input
                       type="checkbox"
                       [checked]="p.enabled"
+                      [disabled]="saving()"
+                      [attr.aria-label]="('SETTINGS.PROMOS_ENABLED' | translate) + ' ' + p.name"
                       (change)="toggleEnabled(p, $event)"
                       [attr.data-testid]="'promo-enabled-' + p.id"
                     />
@@ -104,6 +144,7 @@ import { ApiService, PricePromotion } from '../services/api.service';
                       type="button"
                       class="btn btn-secondary btn-sm"
                       (click)="disable(p)"
+                      [disabled]="saving() || !p.enabled"
                       data-testid="promo-disable"
                     >
                       {{ 'SETTINGS.PROMOS_DISABLE' | translate }}
@@ -113,6 +154,7 @@ import { ApiService, PricePromotion } from '../services/api.service';
               }
             </tbody>
           </table>
+          </div>
         }
       }
     </div>
@@ -144,6 +186,17 @@ import { ApiService, PricePromotion } from '../services/api.service';
         padding: 0.4rem 0.5rem;
         border: 1px solid var(--border, #ccc);
         border-radius: 4px;
+      }
+      .banner {
+        flex-direction: row;
+        align-items: center;
+        margin-bottom: 1rem;
+      }
+      .table-wrap {
+        overflow-x: auto;
+      }
+      td {
+        overflow-wrap: anywhere;
       }
       .actions {
         display: flex;
@@ -182,13 +235,22 @@ export class PromoSettingsComponent implements OnInit {
 
   loading = signal(true);
   saving = signal(false);
-  error = signal<string | null>(null);
+  error = signal(false);
   ok = signal(false);
   promos = signal<PricePromotion[]>([]);
 
   draftName = '';
   draftPercent = 20;
-  draftCategory = 'Beverages';
+  readonly channelLabels: Record<string, string> = {
+    table: 'PROMO_EDITOR.TABLE',
+    satisfecho_delivery: 'PROMO_EDITOR.DELIVERY',
+    marketplace: 'PROMO_EDITOR.MARKETPLACE',
+  };
+  readonly channels = Object.keys(this.channelLabels);
+  draftCategory = '';
+  draftRequires = '';
+  draftCode = '';
+  draftBanner = false;
   draftChannels = '';
   draftStartTime = '';
   draftEndTime = '';
@@ -197,8 +259,28 @@ export class PromoSettingsComponent implements OnInit {
     this.reload();
   }
 
+  get conditional(): boolean {
+    return !!(this.draftCode.trim() || this.draftRequires.trim());
+  }
+
+  validationError(): string | null {
+    const code = this.draftCode.trim();
+    const requires = this.draftRequires.trim();
+    if (code && !/^[A-Z0-9_-]{1,32}$/.test(code)) return 'PROMO_EDITOR.INVALID_CODE';
+    if (requires && requires.toLowerCase() === this.draftCategory.trim().toLowerCase()) {
+      return 'PROMO_EDITOR.DISTINCT';
+    }
+    if (code && this.draftName.toUpperCase().includes(code)) {
+      return 'PROMO_EDITOR.PRIVATE';
+    }
+    if (!Number.isInteger(this.draftPercent) || this.draftPercent < 1 || this.draftPercent > 100) {
+      return 'PROMO_EDITOR.INVALID_PERCENT';
+    }
+    return null;
+  }
+
   canCreate(): boolean {
-    return !!this.draftName.trim() && !!this.draftCategory.trim() && this.draftPercent >= 1;
+    return !!this.draftName.trim() && !!this.draftCategory.trim() && !this.validationError();
   }
 
   reload(): void {
@@ -208,65 +290,69 @@ export class PromoSettingsComponent implements OnInit {
         this.promos.set(rows);
         this.loading.set(false);
       },
-      error: (err: { error?: { detail?: string } }) => {
-        this.error.set(err?.error?.detail || 'Failed to load promos');
+      error: () => {
+        this.error.set(true);
+        this.ok.set(false);
         this.loading.set(false);
       },
     });
   }
 
   create(): void {
-    if (!this.canCreate()) return;
-    this.saving.set(true);
-    this.error.set(null);
-    this.ok.set(false);
-    const body: Partial<PricePromotion> & {
-      name: string;
-      percent_off: number;
-      category: string;
-    } = {
+    if (this.saving() || !this.canCreate()) return;
+    const body: PricePromotionCreate = {
       name: this.draftName.trim(),
-      percent_off: Math.max(1, Math.min(100, Number(this.draftPercent) || 1)),
+      percent_off: this.draftPercent,
       category: this.draftCategory.trim(),
+      code: this.draftCode.trim() || null,
+      requires_category: this.draftRequires.trim() || null,
+      show_banner: this.draftBanner,
       enabled: true,
       stackable: false,
       promo_type: 'percent_off_category',
     };
-    if (this.draftChannels) {
-      body.channels = [this.draftChannels];
-    }
+    const channel = this.conditional ? 'table' : this.draftChannels;
+    if (channel) body.channels = [channel];
     if (this.draftStartTime.trim()) {
       body.start_time_local = this.draftStartTime.trim();
     }
     if (this.draftEndTime.trim()) {
       body.end_time_local = this.draftEndTime.trim();
     }
-    this.api.createPromo(body).subscribe({
-      next: () => {
-        this.saving.set(false);
-        this.ok.set(true);
-        this.draftName = '';
-        this.reload();
-      },
-      error: (err: { error?: { detail?: string } }) => {
-        this.saving.set(false);
-        this.error.set(err?.error?.detail || 'Create failed');
-      },
+    this.save(this.api.createPromo(body), () => {
+      this.draftName = '';
+      this.draftCode = '';
+      this.draftRequires = '';
+      this.draftBanner = false;
     });
   }
 
   toggleEnabled(p: PricePromotion, event: Event): void {
-    const checked = (event.target as HTMLInputElement).checked;
-    this.api.updatePromo(p.id, { enabled: checked }).subscribe({
-      next: () => this.reload(),
-      error: () => this.error.set('Update failed'),
-    });
+    const input = event.target as HTMLInputElement;
+    const enabled = input.checked;
+    input.checked = p.enabled;
+    this.save(this.api.updatePromo(p.id, { enabled }));
   }
 
   disable(p: PricePromotion): void {
-    this.api.deletePromo(p.id).subscribe({
-      next: () => this.reload(),
-      error: () => this.error.set('Disable failed'),
+    this.save(this.api.deletePromo(p.id));
+  }
+
+  private save(request: Observable<unknown>, onSuccess?: () => void): void {
+    this.saving.set(true);
+    this.ok.set(false);
+    this.error.set(false);
+    request.subscribe({
+      next: () => {
+        this.saving.set(false);
+        this.ok.set(true);
+        onSuccess?.();
+        this.reload();
+      },
+      error: () => {
+        this.saving.set(false);
+        this.error.set(true);
+      },
     });
   }
 }

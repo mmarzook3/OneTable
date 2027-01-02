@@ -4,7 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { CommonModule, SlicePipe } from '@angular/common';
 import { ActivatedRoute } from '@angular/router';
 import { Subscription, timeout } from 'rxjs';
-import { ApiService, Product, ProductQuestion, OrderItemCreate, OrderHistoryItem, TableCartResponse } from '../services/api.service';
+import { ApiService, GuestBanner, GuestQuote, Product, ProductQuestion, OrderItemCreate, OrderHistoryItem, TableCartResponse } from '../services/api.service';
 import { AudioService } from '../services/audio.service';
 import { GuestNavigationComponent } from './guest-navigation.component';
 import { servingGroups, servingLabel } from './servings';
@@ -265,16 +265,61 @@ export class MenuComponent implements OnInit, OnDestroy {
   checkoutOpen = linkedSignal({ source: this.cartExpanded, computation: () => false });
   receiptRequested = false;
   receiptEmail = '';
+  banners = signal<GuestBanner[]>([]);
+  promotionCheckout = signal(false);
+  promoCode = '';
+  private quoteRequest = 0;
+  quoting = signal(false);
+  quoteError = signal(false);
+  quote = signal<GuestQuote | null>(null);
+  checkoutItems = computed(() => this.cart().filter(line => this.isMyCartItem(line)));
+  checkoutTotal = computed(() => this.quote()?.total_cents ?? this.getTotal());
+
+  invalidateQuote() {
+    this.quoteRequest++;
+    this.quoting.set(false);
+    this.quoteError.set(false);
+    this.quote.set(null);
+    this.tableConfirmed.set(false);
+  }
+
+  reviewOffer() {
+    if (this.submitting() || this.quoting() || !this.promotionCheckout()) return;
+    this.invalidateQuote();
+    const request = this.quoteRequest;
+    this.quoting.set(true);
+    const lines = this.checkoutItems().map(({product, quantity, customization_answers}) => ({
+      product_id: product.id!, source: product._source || undefined, quantity, customization_answers
+    }));
+    this.api.quoteBasket(this.tableToken, lines, this.promoCode.trim() || undefined).pipe(timeout(10000)).subscribe({
+      next: result => {
+        if (request !== this.quoteRequest || this.destroyed) return;
+        this.quoting.set(false);
+        this.quote.set(result);
+      },
+      error: () => {
+        if (request !== this.quoteRequest || this.destroyed) return;
+        this.quoting.set(false);
+        this.quoteError.set(true);
+      }
+    });
+  }
 
   changeCheckout(open: boolean, content: HTMLElement) {
     if (this.submitting()) return;
     this.tableConfirmed.set(false);
     this.checkoutOpen.set(open);
+    this.invalidateQuote();
+    if (open) this.reviewOffer();
     content.scrollTop = 0;
     content.focus({preventScroll: true});
   }
 
   private resetGuestPayment() {
+    this.invalidateQuote();
+    this.promoCode = '';
+    this.banners.set([]);
+    this.promotionCheckout.set(false);
     this.changeTime('');
     this.slots.set([]);
     this.orderNow.set(false);
@@ -595,6 +640,8 @@ export class MenuComponent implements OnInit, OnDestroy {
         this.orderingMode.set(data.ordering_mode || 'activation_pin');
         this.orderNow.set(data.ordering_availability?.allowed !== false);
         this.serviceZone = data.service_timezone || 'Europe/London';
+        this.banners.set(data.promotion_banners ?? []);
+        this.promotionCheckout.set(this.automaticMode() && !!data.promotion_checkout);
         this.slots.set(this.automaticMode() ? data.scheduled_slots ?? [] : []);
         if (!this.slots().includes(this.scheduledFor()) && (this.scheduledFor() || !this.orderNow())) {
           this.changeTime(this.orderNow() ? '' : this.slots()[0] ?? '');
@@ -1575,6 +1622,9 @@ export class MenuComponent implements OnInit, OnDestroy {
 
   private async doSubmitOrder() {
     if (this.submitting() || this.smsInvalid()) return;
+    if (this.promotionCheckout() && !this.quote()) return;
+    const offered = this.quote();
+    const code = this.promoCode.trim();
     const myLines = this.cart().filter(item => this.isMyCartItem(item));
     if (myLines.length === 0) {
       alert(this.translate.instant('MENU.PLACE_OWN_ITEMS_ONLY'));
@@ -1629,10 +1679,13 @@ export class MenuComponent implements OnInit, OnDestroy {
       ordering_point_assignment_version: this.orderingPointAssignmentVersion(),
       location_confirmed: this.automaticMode() ? this.tableConfirmed() : true,
       scheduled_for: this.scheduledFor() || undefined,
+      ...(offered ? { expected_total_cents: offered.total_cents, promo_code: code || undefined } : {}),
     }).subscribe({
       next: (response: any) => {
         if (!current()) return;
         const orderId = response.order_id;
+        this.invalidateQuote();
+        this.promoCode = '';
         this.resetSms();
         this.pendingOrderIdempotencyKey = null;
 
@@ -1678,6 +1731,9 @@ export class MenuComponent implements OnInit, OnDestroy {
         if (!current()) return;
         this.submitting.set(false);
         const detail = err.error?.detail;
+        if (offered && (detail?.code === 'TOTAL_CHANGED' || err.status === 422)) {
+          this.reviewOffer();
+        }
         if (detail?.code === 'SLOT_UNAVAILABLE') {
           this.changeTime('');
           this.loadMenu();

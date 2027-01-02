@@ -13327,6 +13327,10 @@ def get_menu(
         "ordering_mode": ordering_mode,
         "ordering_availability": availability,
         "scheduled_slots": scheduled_slots(session, tenant, location=location, point=table),
+        "promotion_banners": promo_svc.public_banners(session, table.tenant_id) if ordering_mode == "automatic" else [],
+        "promotion_checkout": ordering_mode == "automatic" and any(
+            p.code or p.requires_category for p in promo_svc.list_enabled_promos(session, table.tenant_id)
+        ),
         "service_timezone": tenant.timezone or "Europe/London",
         **ordering_context,
         "tenant_public_background_color": tenant.public_background_color if tenant else None,
@@ -13420,6 +13424,7 @@ def _price_table_line(
     session: Session, table: models.Table, location: models.TenantLocation | None,
     tp: models.TenantProduct | None, product_id: int | None,
     base_price: int, answers: dict | None, on_date: date,
+    eligible: list[models.PricePromotion] | None = None,
 ) -> tuple[dict | None, str | None, dict]:
     product = session.get(models.Product, product_id) if product_id is not None else None
     if product_id is not None and (not product or product.tenant_id != table.tenant_id):
@@ -13438,14 +13443,13 @@ def _price_table_line(
     applied = promo_svc.resolve_line_price(
         session, tenant_id=table.tenant_id, list_price_cents=price,
         product_category=category, channel=models.OrderChannel.table.value,
+        eligible=eligible,
     )
     add_choice_extras(applied, extras)
     return normalized, summary, applied
 
 
-def _resolve_menu_cart_product(
-    session: Session, table: models.Table, body: TableCartItemCreate
-) -> tuple[str, int, dict | None]:
+def _cart_listing(session: Session, table: models.Table, body: TableCartItemCreate | models.OrderItemCreate):
     tp = None
     if body.source != "product":
         tp = session.exec(
@@ -13457,20 +13461,68 @@ def _resolve_menu_cart_product(
         if tp is None and body.source == "tenant_product":
             raise HTTPException(400, "TenantProduct not found")
     if tp:
+        if (not tp.is_active or (tp.available_from and date.today() < tp.available_from)
+                or (tp.available_until and date.today() > tp.available_until)):
+            raise HTTPException(409, "Unavailable item")
         name, pid = tp.name, tp.product_id
         price = _price_cents_from_tenant_product_row(session, tp)
+        catalog = session.get(models.ProductCatalog, tp.catalog_id) if tp.catalog_id else None
+        category = catalog.category if catalog else None
     else:
         product = session.get(models.Product, body.product_id)
         if not product or product.tenant_id != table.tenant_id:
             raise HTTPException(400, "Product not found")
         name, pid, price = product.name, product.id, product.price_cents
+        if (not product.is_available or (product.available_from and date.today() < product.available_from)
+                or (product.available_until and date.today() > product.available_until)):
+            raise HTTPException(409, "Unavailable item")
+        category = product.category
     if price is None:
         raise HTTPException(400, "Menu item has no price")
+    return name, pid, price, tp, category
+
+
+def _resolve_menu_cart_product(
+    session: Session, table: models.Table, body: TableCartItemCreate
+) -> tuple[str, int, dict | None]:
+    name, pid, price, tp, _ = _cart_listing(session, table, body)
     location, _ = location_svc.location_context(session, table)
     answers, _, applied = _price_table_line(
         session, table, location, tp, pid, price, body.customization_answers, date.today()
     )
     return name, applied["price_cents"], answers
+
+
+class BasketQuote(_BaseModel):
+    items: list[models.OrderItemCreate] = Field(min_length=1, max_length=100)
+    promo_code: str | None = Field(default=None, max_length=32)
+
+
+def _basket_promos(session, table, items, code):
+    listings = [_cart_listing(session, table, item) for item in items]
+    categories = {category for _, _, _, _, category in listings if category}
+    return listings, promo_svc.checkout_promos(session, tenant_id=table.tenant_id, categories=categories, code=code)
+
+
+@app.post("/menu/{table_token}/quote")
+@limiter.limit(f"{getattr(settings, 'rate_limit_public_menu_per_minute', 30)}/minute")
+def quote_guest_basket(table_token: str, body: BasketQuote, request: Request, response: Response,
+                       session: Session = Depends(get_session)) -> dict:
+    table = session.exec(select(models.Table).where(models.Table.token == table_token)).first()
+    if not table or not table.is_ordering_enabled:
+        raise HTTPException(404, "Table not found")
+    tenant = session.get(models.Tenant, table.tenant_id)
+    if not tenant or tenant.ordering_mode != "automatic":
+        raise HTTPException(409, "Automatic checkout required")
+    location, _ = location_svc.location_context(session, table)
+    listings, promos = _basket_promos(session, table, body.items, body.promo_code)
+    prices = []
+    for line, (_, pid, price, tp, _) in zip(body.items, listings):
+        _, _, applied = _price_table_line(session, table, location, tp, pid, price,
+            line.customization_answers, date.today(), eligible=promos)
+        prices.append(applied["price_cents"])
+    response.headers["Cache-Control"] = "private, no-store"
+    return {"unit_prices": prices, "total_cents": sum(p * line.quantity for p, line in zip(prices, body.items))}
 
 
 def _cart_response(shared: bool, cart: dict, *, reason: str | None = None) -> JSONResponse:
@@ -14150,6 +14202,13 @@ def create_order(
             redis_conn.delete(attempts_key)
             redis_conn.delete(lock_key)
 
+    checkout_promos = None
+    if order_data.promo_code and order_data.expected_total_cents is None:
+        raise HTTPException(409, "Review the basket total before applying a code")
+    if order_data.expected_total_cents is not None:
+        if ordering_mode != "automatic" or len(order_data.items) > 100:
+            raise HTTPException(409, "Automatic checkout required")
+        _, checkout_promos = _basket_promos(session, table, order_data.items, order_data.promo_code)
     # ============ GET OR CREATE SHARED ORDER ============
     # Order is created when table is activated only as a slot; we create it on first item add.
     # If no active order yet, we will create one below (requires at least one item).
@@ -14256,6 +14315,7 @@ def create_order(
 
     # Add order items
     order_date = order.created_at.date() if order.created_at else date.today()
+    checkout_total = 0
     for item in order_data.items:
         # Use source indicator if provided, otherwise try TenantProduct first, then legacy Product
         product_name = None
@@ -14391,12 +14451,14 @@ def create_order(
         item_answers, cust_summary, promo_applied = _price_table_line(
             session, table, location, line_tenant_product, effective_product_id,
             price_cents, item.customization_answers, order_date,
+            eligible=checkout_promos,
         )
         list_price_cents = promo_applied["list_price_cents"]
         unit_discount_cents = promo_applied["discount_cents"]
         promo_id = promo_applied["promo_id"]
         promo_snapshot = promo_applied["promo_snapshot"]
         price_cents = promo_applied["price_cents"]
+        checkout_total += price_cents * item.quantity
 
         # Resolve tax for this line (product override or tenant default)
         effective_tax = _get_effective_tax(session, table.tenant_id, product_tax_id, order_date)
@@ -14478,6 +14540,9 @@ def create_order(
             )
             session.add(order_item)
     
+    if order_data.expected_total_cents is not None and checkout_total != order_data.expected_total_cents:
+        session.rollback()
+        raise HTTPException(409, detail={"code": "TOTAL_CHANGED", "customer_message": "Review the updated basket total."})
     # After adding items, recompute order status (paid orders may leave completed → paid if new work)
     all_items = session.exec(select(models.OrderItem).where(models.OrderItem.order_id == order.id)).all()
     recompute_order_status_preserving_payment(order, list(all_items))

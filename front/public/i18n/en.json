@@ -990,6 +990,8 @@
     "GO_DASHBOARD": "Open staff dashboard"
   },
   "MENU": {
+    "SAVINGS": "You save",
+    "PROMO_RETRY": "Check the code and basket, or clear the code and confirm again.",
     "SCHEDULE_RESTORED": "Original order restored. Check its time before paying.",
     "SCHEDULE_ENABLE": "Allow scheduled kitchen starts within opening hours (next 24 hours)",
     "SCHEDULE_START": "Kitchen starts preparing",
@@ -2245,6 +2247,23 @@
     "EXPORT_PVA_EXCEL": "Export comparison (Excel)",
     "EXPORT_PVA_FAILED": "Could not export planned vs clocked.",
     "EXPORT_FAILED": "Could not export schedule."
+  },
+  "PROMO_EDITOR": {
+    "RULES": "All items in the discounted category qualify. A combo also needs an item from the other category. Combos and codes apply only to QR table orders. Only the highest discount per item applies.",
+    "REQUIRES": "Also require a category (optional)",
+    "CODE": "Code (optional)",
+    "BANNER": "Show the promotion name on the QR menu. Keep codes out of the name.",
+    "TERMS": "Conditions",
+    "PUBLIC": "Menu banner",
+    "WITH": "Requires an item from",
+    "USE_CODE": "Code required",
+    "TABLE": "QR / Table",
+    "DELIVERY": "Delivery",
+    "MARKETPLACE": "Marketplace",
+    "INVALID_CODE": "Use up to 32 characters from A–Z, 0–9, _ and -.",
+    "DISTINCT": "Choose a different category for the required item.",
+    "PRIVATE": "Remove the code from the public name.",
+    "INVALID_PERCENT": "Enter a whole percentage from 1 to 100."
   },
   "SETTINGS": {
     "TITLE": "Settings",
