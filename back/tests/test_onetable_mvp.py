@@ -81,6 +81,38 @@ class TestScanakiMvp(PgClientTestCase):
         self.session.refresh(self.table)
         self.session.refresh(self.product)
 
+    def test_tax_list_preserves_explicit_configuration_only(self):
+        headers = _bearer_headers(self.owner)
+        with patch("app.seeds.seed_spanish_taxes.seed_spanish_taxes") as seed:
+            for current in ("true", "false"):
+                r = self.client.get("/taxes", params={"current_only":current}, headers=headers)
+                self.assertEqual(r.status_code, 200, r.text)
+                self.assertEqual(r.json(), [])
+            seed.assert_not_called()
+        self.session.refresh(self.tenant)
+        self.assertIsNone(self.tenant.default_tax_id)
+        tax = models.Tax(tenant_id=self.tenant.id, name="Fixture", rate_percent=5,
+                         valid_from=datetime.now(timezone.utc).date() - timedelta(days=1))
+        self.session.add(tax)
+        self.session.commit()
+        self.assertEqual([t["id"] for t in self.client.get("/taxes", headers=headers).json()], [tax.id])
+
+    def test_seed_tables_uses_current_floor_and_table_defaults(self):
+        from app.seeds.seed_demo_tables import _seed_tenant_tables
+        demo = models.Tenant(name="Seed fixture", is_demo=True)
+        self.session.add(demo)
+        self.session.commit()
+        _seed_tenant_tables(self.session, demo.id)
+        _seed_tenant_tables(self.session, demo.id)
+        floors = self.session.exec(select(models.Floor).where(models.Floor.tenant_id == demo.id)).all()
+        self.assertEqual(len(floors), 1)
+        self.assertTrue(floors[0].is_active)
+        tables = self.session.exec(select(models.Table).where(models.Table.tenant_id == demo.id)).all()
+        self.assertEqual(len(tables), 11)
+        self.assertEqual(len({t.token for t in tables}), 11)
+        self.assertTrue(all(t.floor_id == floors[0].id and t.assignment_version == 1 for t in tables))
+        self.assertEqual([t.name for t in tables if t.is_active], ["Take Away"])
+
     def test_structured_allergens_and_sold_out_toggle(self) -> None:
         headers = _bearer_headers(self.owner)
         update = self.client.put(
