@@ -995,27 +995,42 @@
   <!-- Product questions modal (customization before add to cart) -->
   @if (productToAddWithQuestions()) {
   <div class="modal-overlay">
-    <div class="modal-sheet" (click)="$event.stopPropagation()">
+    <div class="modal-sheet modifier-sheet" role="dialog" aria-modal="true" aria-labelledby="modifier-title">
       <div class="modal-handle">
         <span class="handle-bar"></span>
       </div>
       <div class="modal-content" appFocusFirstInput>
-        <h3 class="modal-title">{{ guestLabel(productToAddWithQuestions()!.name) }}</h3>
+        <h3 class="modal-title" id="modifier-title">{{ guestLabel(productToAddWithQuestions()!.name) }}</h3>
         <p class="modal-subtitle">{{ 'MENU.CUSTOMIZE_OPTIONS' | translate }}</p>
-        @for (q of productToAddWithQuestions()!.questions; track q.id) {
-        <div class="customization-question">
-          <label class="question-label">{{ q.label }}{{ q.required ? ' *' : '' }}</label>
-          @if (isMultiChoiceQuestion(q)) {
+        @for (group of choiceGroups(); track group.q.id) {
+        @let q = group.q;
+        <div class="customization-question" role="group" [attr.aria-label]="q.label">
+          <strong class="question-label">{{ q.label }}{{ group.min ? ' *' : '' }}
+            @if (q.multi) { <small>({{ group.min }}–{{ group.max }})</small> }
+          </strong>
+          @if (q.type === 'choice' && !isChoiceOptionsArray(q)) {
           <div class="question-multi-choices">
-            @for (opt of getChoiceOptions(q); track opt) {
+            @if (!q.multi && !group.min) {
+              <label class="question-check-row">
+                <input type="radio" [name]="'group-'+q.id" [checked]="!group.count" (change)="setCustomizationAnswer(q.id, '')">
+                {{ 'COMMON.NONE' | translate }}
+              </label>
+            }
+            @for (opt of group.choices; track opt.label) {
             <label class="question-check-row">
-              <input type="checkbox" [checked]="isMultiOptionChecked(q.id, opt)"
-                (change)="toggleMultiChoiceAnswer(q.id, opt, $any($event.target).checked)" />
-              <span>{{ opt }}</span>
+              @if (q.multi) {
+                <input type="checkbox" [checked]="opt.checked" [disabled]="!opt.checked && group.count >= group.max"
+                  (change)="toggleMultiChoiceAnswer(q.id, opt.label, $any($event.target).checked)" />
+              } @else {
+                <input type="radio" [name]="'group-'+q.id" [checked]="opt.checked" (change)="setCustomizationAnswer(q.id,opt.label)">
+              }
+              @if (opt.photo) { <img class="option-photo" [src]="opt.photo" alt="" (error)="hidePhoto(opt.photo)"> }
+              <span>{{ opt.label }}</span>
+              @if (opt.price) { <b>+{{ formatPrice(opt.price) }}</b> }
             </label>
             }
           </div>
-          } @else if (isChoiceSingleSelect(q) && isChoiceOptionsArray(q)) {
+          } @else if (isChoiceSingleSelect(q)) {
           <select class="question-select" [value]="customizationAnswersForm()[q.id]"
             (change)="setCustomizationAnswer(q.id, $any($event.target).value)">
             <option value="">{{ 'COMMON.SELECT' | translate }}</option>
@@ -1037,9 +1052,16 @@
           }
         </div>
         }
+        <div class="cart-item-controls">
+          <strong>{{ 'COMMON.QUANTITY' | translate }}</strong>
+          <button class="qty-control-btn minus" [disabled]="choiceQuantity() <= 1" (click)="choiceQuantity.set(choiceQuantity()-1)">−</button>
+          {{ choiceQuantity() }}
+          <button class="qty-control-btn plus" [disabled]="choiceQuantity() >= 99" (click)="choiceQuantity.set(choiceQuantity()+1)">+</button>
+        </div>
         <div class="modal-actions">
           <button class="btn-secondary" (click)="cancelQuestionsModal()">{{ 'COMMON.CANCEL' | translate }}</button>
-          <button class="btn-primary" (click)="confirmAddWithQuestions()">{{ 'MENU.ADD_TO_CART' | translate }}</button>
+          <button class="btn-primary" [disabled]="!choicesValid() || !orderingAllowed()" aria-live="polite"
+            (click)="confirmAddWithQuestions()">{{ 'MENU.ADD_TO_CART' | translate }} · {{ formatPrice(choiceUnitPrice()*choiceQuantity()) }}</button>
         </div>
       </div>
     </div>

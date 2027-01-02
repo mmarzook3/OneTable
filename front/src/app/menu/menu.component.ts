@@ -275,6 +275,31 @@ export class MenuComponent implements OnInit, OnDestroy {
   selectedProduct = signal<Product | null>(null);
   /** When set, show modal to collect product question answers before adding to cart */
   productToAddWithQuestions = signal<Product | null>(null);
+  choiceQuantity = signal(1);
+  choiceGroups = computed(() => {
+    const answers = this.customizationAnswersForm();
+    return (this.productToAddWithQuestions()?.questions ?? []).map(q => {
+      const opt = q.options && 'choices' in q.options ? q.options : null;
+      const value = answers[q.id];
+      const selected = Array.isArray(value) ? value : value == null || String(value).trim() === '' ? [] : [String(value)];
+      const min = Math.max(q.required ? 1 : 0, opt?.min_choices ?? 0);
+      const choices = this.getChoiceOptions(q).map((label, i) => {
+        const file = opt?.image_filenames?.[i];
+        const url = file && !file.includes('/') && !file.includes('\\')
+          ? `${environment.apiUrl}/uploads/${this.tenantId}/products/${encodeURIComponent(file)}` : null;
+        return { label, price: opt?.prices_cents?.[i] ?? 0, checked: selected.includes(label),
+          photo: url && !this.unavailablePhotos().has(url) ? url : null };
+      });
+      const max = q.multi ? opt?.max_choices ?? choices.length : 1;
+      const valid = selected.length >= min && selected.length <= max &&
+        (q.type !== 'choice' || selected.every(label => choices.some(c => c.label === label)));
+      return { q, choices, min, max, count: selected.length, valid };
+    });
+  });
+  choicesValid = computed(() => this.choiceGroups().every(group => group.valid));
+  choiceUnitPrice = computed(() => (this.productToAddWithQuestions()?.price_cents ?? 0) +
+    this.choiceGroups().reduce((sum, group) => sum +
+      group.choices.reduce((subtotal, c) => subtotal + (c.checked ? c.price : 0), 0), 0));
   /** Collected answers for productToAddWithQuestions (question_id -> value) */
   customizationAnswersForm = signal<Record<string, string | number | string[]>>({});
 
@@ -358,6 +383,7 @@ export class MenuComponent implements OnInit, OnDestroy {
       const token = String(params['token'] || '');
       if (!token || token === this.tableToken) return;
       this.closeProductDetail();
+      this.cancelQuestionsModal();
       this.closeTrackingSocket();
       ++this.menuRequest; ++this.trackingRequest; ++this.historyRequest;
       this.menuRequestInFlight = false;
@@ -475,6 +501,8 @@ export class MenuComponent implements OnInit, OnDestroy {
           this.placedOrders.set([]); this.orderHistory.set([]); this.cart.set([]);
           this.customerName.set(''); this.currentPin = ''; this.showNameModal.set(false);
           this.resetGuestPayment();
+          this.cancelQuestionsModal();
+          this.closeProductDetail();
           this.resetSms();
           this.submitting.set(false);
           this.nameInputValue = '';
@@ -1156,6 +1184,10 @@ export class MenuComponent implements OnInit, OnDestroy {
 
   @HostListener('document:keydown.escape')
   onEscapeKey(): void {
+    if (this.productToAddWithQuestions()) {
+      this.cancelQuestionsModal();
+      return;
+    }
     if (this.selectedProduct()) {
       this.closeProductDetail();
     }
@@ -1164,10 +1196,10 @@ export class MenuComponent implements OnInit, OnDestroy {
   // ============================================
   // CART OPERATIONS
   // ============================================
-  addToCart(product: Product, customizationAnswers?: Record<string, string | number | string[]>) {
+  addToCart(product: Product, customizationAnswers?: Record<string, string | number | string[]>, quantity = 1) {
     const newLine: CartItem = {
       product,
-      quantity: 1,
+      quantity,
       notes: '',
       customization_answers: customizationAnswers,
       sessionId: this.sessionId,
@@ -1181,7 +1213,7 @@ export class MenuComponent implements OnInit, OnDestroy {
           session_id: this.sessionId,
           customer_name: this.customerName() || undefined,
           product_id: product.id!,
-          quantity: 1,
+          quantity,
           source: product._source || undefined,
           customization_answers:
             customizationAnswers && Object.keys(customizationAnswers).length
@@ -1191,31 +1223,18 @@ export class MenuComponent implements OnInit, OnDestroy {
         .subscribe({
           next: res => this.syncCartFromResponse(res, product, lineKey),
           error: () => {
-            // Local fallback if shared cart write fails
-            this.sharedCartEnabled.set(false);
-            this.addToCartLocal(product, customizationAnswers);
+            this.loadSharedCart();
+            alert(this.translate.instant('COMMON.API_REQUEST_FAILED'));
           },
         });
       return;
     }
 
-    this.addToCartLocal(product, customizationAnswers);
-  }
-
-  private addToCartLocal(product: Product, customizationAnswers?: Record<string, string | number | string[]>) {
-    const newLine: CartItem = {
-      product,
-      quantity: 1,
-      notes: '',
-      customization_answers: customizationAnswers,
-      sessionId: this.sessionId,
-    };
-    const lineKey = this.getCartLineKey(newLine);
     this.cart.update(items => {
       const existing = items.find(i => this.getCartLineKey(i) === lineKey);
       if (existing) {
         return items.map(i =>
-          this.getCartLineKey(i) === lineKey ? { ...i, quantity: i.quantity + 1 } : i
+          this.getCartLineKey(i) === lineKey ? { ...i, quantity: i.quantity + quantity } : i
         );
       }
       return [...items, newLine];
@@ -1226,6 +1245,7 @@ export class MenuComponent implements OnInit, OnDestroy {
   /** Open questions modal for a product that has customization questions. */
   addToCartWithQuestions(product: Product) {
     if (product.questions && product.questions.length > 0) {
+      this.choiceQuantity.set(1);
       this.productToAddWithQuestions.set(product);
       this.customizationAnswersForm.set({});
       return;
@@ -1252,10 +1272,6 @@ export class MenuComponent implements OnInit, OnDestroy {
     });
   }
 
-  isMultiChoiceQuestion(q: ProductQuestion): boolean {
-    return q.type === 'choice' && !!q.multi;
-  }
-
   isChoiceSingleSelect(q: ProductQuestion): boolean {
     return q.type === 'choice' && !q.multi;
   }
@@ -1273,27 +1289,12 @@ export class MenuComponent implements OnInit, OnDestroy {
     return [];
   }
 
-  isMultiOptionChecked(questionId: number, option: string): boolean {
-    const cur = this.customizationAnswersForm()[questionId];
-    return Array.isArray(cur) && cur.includes(option);
-  }
-
   confirmAddWithQuestions() {
     const product = this.productToAddWithQuestions();
-    if (!product) return;
+    if (!product || !this.orderingAllowed() || !this.choicesValid()) return;
     const answers = this.customizationAnswersForm();
-    const required = product.questions?.filter(q => q.required) ?? [];
-    const missing = required.filter(q => {
-      const v = answers[q.id];
-      if (q.type === 'choice' && q.multi) {
-        return !Array.isArray(v) || v.length === 0;
-      }
-      return v === undefined || v === '' || v === null;
-    });
-    if (missing.length > 0) {
-      return; // could show validation message
-    }
-    this.addToCart(product, Object.keys(answers).length ? answers : undefined);
+    this.addToCart({ ...product, price_cents: this.choiceUnitPrice() },
+      Object.keys(answers).length ? answers : undefined, this.choiceQuantity());
     this.productToAddWithQuestions.set(null);
     this.customizationAnswersForm.set({});
     if (this.selectedProduct()?.id === product.id) {

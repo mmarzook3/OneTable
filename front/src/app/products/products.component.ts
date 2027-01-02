@@ -1,7 +1,8 @@
 import { Component, inject, signal, computed, OnInit } from '@angular/core';
+import { switchMap } from 'rxjs';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
-import { ApiService, KitchenStation, Product, ProductBulkImportConfirmResult, ProductQuestionStaff, Tax } from '../services/api.service';
+import { ApiService, KitchenStation, Product, ProductBulkImportConfirmResult, ProductChoiceOptions, ProductQuestionStaff, Tax } from '../services/api.service';
 import { PermissionService } from '../services/permission.service';
 import { SidebarComponent } from '../shared/sidebar.component';
 import { CommonModule } from '@angular/common';
@@ -308,9 +309,26 @@ import { ProductBulkImportComponent } from './product-bulk-import.component';
                                    <button type="button" class="btn btn-ghost btn-sm" (click)="openQuestionEditor(q.id)" [disabled]="questionSaving()">{{ 'PRODUCTS.QUESTION_EDIT' | translate }}</button>
                                    <button type="button" class="btn btn-ghost btn-sm btn-danger-ghost" (click)="confirmDeleteQuestion(q)" [disabled]="questionSaving()">{{ 'PRODUCTS.QUESTION_DELETE' | translate }}</button>
                                  </div>
+                                 @if (q.type === 'choice' && copyTargets().length) {
+                                   <div class="modifier-fields">
+                                     <label>{{ 'MODIFIER_EDITOR.COPY_TO' | translate }}
+                                       <select #target [disabled]="questionSaving()" (change)="copyMessage.set('')">
+                                         <option value="">—</option>
+                                         @for (product of copyTargets(); track product.id) {
+                                           <option [value]="product.id">{{ product.name }}</option>
+                                         }
+                                       </select>
+                                     </label>
+                                     <button type="button" class="btn btn-secondary btn-sm" [disabled]="questionSaving() || !target.value"
+                                       (click)="copyGroup(q, +target.value)">{{ 'MODIFIER_EDITOR.COPY' | translate }}</button>
+                                   </div>
+                                 }
                                </li>
                              }
                            </ul>
+                           @if (copyMessage()) {
+                             <p role="status">{{ copyMessage() }}</p>
+                           }
                          }
                          <button type="button" class="btn btn-secondary btn-sm" (click)="openQuestionEditor('new')" [disabled]="questionSaving()">{{ 'PRODUCTS.QUESTION_ADD' | translate }}</button>
                        } @else {
@@ -331,16 +349,53 @@ import { ProductBulkImportComponent } from './product-bulk-import.component';
                              </div>
                            </div>
                            @if (questionDraft.type === 'choice') {
-                             <div class="form-group">
-                               <label for="q-options">{{ 'PRODUCTS.QUESTION_FIELD_OPTIONS' | translate }}</label>
-                               <textarea id="q-options" name="q-options" rows="4" [(ngModel)]="questionDraft.choiceLines" [disabled]="questionSaving()" [placeholder]="'PRODUCTS.QUESTION_OPTIONS_PLACEHOLDER' | translate"></textarea>
-                             </div>
+                             @for (row of questionDraft.rows; track row; let i = $index) {
+                               <div class="modifier-fields">
+                                 <label>{{ 'MODIFIER_EDITOR.OPTION' | translate }} {{ i + 1 }}
+                                   <input type="text" name="option-{{i}}" [(ngModel)]="row.name" [disabled]="questionSaving()">
+                                 </label>
+                                 <label>{{ 'MODIFIER_EDITOR.PRICE' | translate }} ({{ currency() }})
+                                   <input type="number" min="0" step="0.01" name="price-{{i}}" [(ngModel)]="row.price" [disabled]="questionSaving()">
+                                 </label>
+                                 <label>{{ 'MODIFIER_EDITOR.PHOTO' | translate }}
+                                   <select name="photo-{{i}}" [(ngModel)]="row.image" [disabled]="questionSaving()">
+                                     <option value="">{{ 'MODIFIER_EDITOR.NONE' | translate }}</option>
+                                     @for (photo of photos(); track photo.id) {
+                                       <option [value]="photo.image_filename">{{ photo.name }}</option>
+                                     }
+                                   </select>
+                                 </label>
+                                 @if (row.image) {
+                                   @if (photoFor(row.image); as product) {
+                                     <img [src]="getImageUrl(product)" [alt]="product.name" width="44" height="44">
+                                   } @else {
+                                     <span role="alert">{{ 'MODIFIER_EDITOR.MISSING_PHOTO' | translate }}</span>
+                                   }
+                                 }
+                                 <button type="button" class="btn btn-ghost btn-sm" [disabled]="questionSaving() || questionDraft.rows.length === 1"
+                                   (click)="questionDraft.rows.splice(i, 1)">{{ 'MODIFIER_EDITOR.REMOVE' | translate }}</button>
+                               </div>
+                             }
+                             <button type="button" class="btn btn-secondary btn-sm" [disabled]="questionSaving()"
+                               (click)="questionDraft.rows.push({ name: '', price: 0, image: '' })">{{ 'MODIFIER_EDITOR.ADD' | translate }}</button>
                              <div class="form-group checkbox-row">
                                <label>
                                  <input type="checkbox" name="q-multi" [(ngModel)]="questionDraft.choiceMulti" [disabled]="questionSaving()">
                                  {{ 'PRODUCTS.QUESTION_CHOICE_MULTI' | translate }}
                                </label>
                              </div>
+                             @if (questionDraft.choiceMulti) {
+                               <div class="modifier-fields">
+                                 <label>{{ 'MODIFIER_EDITOR.MIN' | translate }}
+                                   <input type="number" name="minChoices" [min]="questionDraft.required ? 1 : 0" [max]="questionDraft.rows.length"
+                                     [(ngModel)]="questionDraft.minChoices" [disabled]="questionSaving()">
+                                 </label>
+                                 <label>{{ 'MODIFIER_EDITOR.MAX' | translate }}
+                                   <input type="number" name="maxChoices" min="1" [max]="questionDraft.rows.length"
+                                     [(ngModel)]="questionDraft.maxChoices" [disabled]="questionSaving()">
+                                 </label>
+                               </div>
+                             }
                            }
                            @if (questionDraft.type === 'scale') {
                              <div class="form-row">
@@ -734,24 +789,21 @@ export class ProductsComponent implements OnInit {
   questionsLoading = signal(false);
   questionEditorMode = signal<null | 'new' | number>(null);
   questionSaving = signal(false);
-  questionDraft: {
-    type: 'choice' | 'scale' | 'text';
-    label: string;
-    choiceLines: string;
-    /** When true, choice options are stored as { choices, multi: true } (guest picks several). */
-    choiceMulti: boolean;
-    scaleMin: number;
-    scaleMax: number;
-    required: boolean;
-  } = {
-    type: 'choice',
-    label: '',
-    choiceLines: '',
-    choiceMulti: false,
-    scaleMin: 1,
-    scaleMax: 10,
-    required: false,
-  };
+  copyMessage = signal('');
+  private tenantProducts = computed(() => {
+    const tenant = this.editingProduct()?.tenant_id;
+    return tenant == null ? [] : this.products().filter(p => p.tenant_id === tenant);
+  });
+  copyTargets = computed(() => this.tenantProducts().filter(p => p.id && p.id !== this.editingProduct()?.id));
+  photos = computed(() => this.tenantProducts().filter(p =>
+    p.image_filename && !/[\\/]/.test(p.image_filename)
+  ));
+
+  photoFor(filename: string) {
+    return this.photos().find(p => p.image_filename === filename);
+  }
+
+  questionDraft = this.emptyQuestionDraft();
 
   sortedProductQuestions = computed(() =>
     [...this.productQuestions()].sort((a, b) => a.sort_order - b.sort_order || a.id - b.id)
@@ -1149,16 +1201,23 @@ export class ProductsComponent implements OnInit {
     this.resetQuestionDraft();
   }
 
-  private resetQuestionDraft() {
-    this.questionDraft = {
-      type: 'choice',
+  private emptyQuestionDraft() {
+    return {
+      type: 'choice' as ProductQuestionStaff['type'],
       label: '',
-      choiceLines: '',
+      rows: [{ name: '', price: 0 as number | null, image: '' }],
       choiceMulti: false,
+      minChoices: null as number | null,
+      maxChoices: null as number | null,
       scaleMin: 1,
       scaleMax: 10,
       required: false,
     };
+  }
+
+  private resetQuestionDraft() {
+    this.copyMessage.set('');
+    this.questionDraft = this.emptyQuestionDraft();
   }
 
   loadProductQuestions(productId: number) {
@@ -1179,8 +1238,8 @@ export class ProductsComponent implements OnInit {
 
   openQuestionEditor(mode: 'new' | number) {
     this.questionEditorMode.set(mode);
+    this.resetQuestionDraft();
     if (mode === 'new') {
-      this.resetQuestionDraft();
       return;
     }
     const q = this.productQuestions().find((x) => x.id === mode);
@@ -1191,30 +1250,53 @@ export class ProductsComponent implements OnInit {
     this.questionDraft.type = q.type;
     this.questionDraft.label = q.label;
     this.questionDraft.required = q.required;
-    if (q.type === 'choice' && Array.isArray(q.options)) {
-      this.questionDraft.choiceLines = q.options.join('\n');
-      this.questionDraft.choiceMulti = false;
-    } else if (
-      q.type === 'choice' &&
-      q.options &&
-      typeof q.options === 'object' &&
-      !Array.isArray(q.options) &&
-      'choices' in q.options
-    ) {
-      const o = q.options as { choices: string[]; multi?: boolean };
-      this.questionDraft.choiceLines = (o.choices || []).join('\n');
-      this.questionDraft.choiceMulti = !!o.multi;
-    } else {
-      this.questionDraft.choiceLines = '';
-      this.questionDraft.choiceMulti = false;
+    const options = q.options;
+    if (q.type === 'choice' && options) {
+      const group: ProductChoiceOptions | null = Array.isArray(options)
+        ? { choices: options, multi: q.multi }
+        : 'choices' in options ? options : null;
+      if (group?.choices.length) {
+        this.questionDraft.rows = group.choices.map((name, i) => ({
+          name,
+          price: (group.prices_cents?.[i] ?? 0) / 100,
+          image: group.image_filenames?.[i] ?? '',
+        }));
+        this.questionDraft.choiceMulti = group.multi ?? q.multi ?? false;
+        this.questionDraft.minChoices = group.min_choices ?? null;
+        this.questionDraft.maxChoices = group.max_choices ?? null;
+      }
+    } else if (q.type === 'scale' && options && 'min' in options) {
+      this.questionDraft.scaleMin = options.min;
+      this.questionDraft.scaleMax = options.max;
     }
-    if (q.type === 'scale' && q.options && typeof q.options === 'object' && !Array.isArray(q.options)) {
-      this.questionDraft.scaleMin = (q.options as { min: number; max: number }).min;
-      this.questionDraft.scaleMax = (q.options as { min: number; max: number }).max;
-    } else {
-      this.questionDraft.scaleMin = 1;
-      this.questionDraft.scaleMax = 10;
+  }
+
+  copyGroup(q: ProductQuestionStaff, targetId: number) {
+    const target = this.copyTargets().find(p => p.id === targetId);
+    if (!target || this.questionSaving() || q.type !== 'choice') return;
+    this.copyMessage.set('');
+    const { options, type, label, required } = q;
+    if (options && 'choices' in options && options.image_filenames?.some(f => f && !this.photoFor(f))) {
+      this.error.set(this.translate.instant('MODIFIER_EDITOR.MISSING_PHOTO'));
+      return;
     }
+    this.error.set('');
+    this.questionSaving.set(true);
+    this.api.getProductQuestions(targetId).pipe(
+      switchMap(list => this.api.createProductQuestion(targetId, {
+        type, label, required, options,
+        sort_order: Math.max(-1, ...list.map(item => item.sort_order)) + 1,
+      }))
+    ).subscribe({
+      next: () => {
+        this.copyMessage.set(this.translate.instant('MODIFIER_EDITOR.COPIED', { name: target.name }));
+        this.questionSaving.set(false);
+      },
+      error: () => {
+        this.error.set(this.translate.instant('MODIFIER_EDITOR.FAILED'));
+        this.questionSaving.set(false);
+      },
+    });
   }
 
   cancelQuestionEditor() {
@@ -1232,17 +1314,38 @@ export class ProductsComponent implements OnInit {
       this.error.set(this.translate.instant('PRODUCTS.QUESTION_LABEL_REQUIRED'));
       return;
     }
-    let options: string[] | { min: number; max: number } | { choices: string[]; multi: boolean } | null | undefined;
+    let options: ProductQuestionStaff['options'];
     if (this.questionDraft.type === 'choice') {
-      const opts = this.questionDraft.choiceLines
-        .split('\n')
-        .map((s) => s.trim())
-        .filter(Boolean);
-      if (opts.length === 0) {
-        this.error.set(this.translate.instant('PRODUCTS.QUESTION_OPTIONS_REQUIRED'));
+      const { rows, choiceMulti: multi, minChoices, maxChoices, required } = this.questionDraft;
+      const choices = rows.map(row => row.name.trim());
+      if (choices.some(name => !name)) {
+        this.error.set(this.translate.instant('MODIFIER_EDITOR.NAME_REQUIRED'));
         return;
       }
-      options = this.questionDraft.choiceMulti ? { choices: opts, multi: true } : opts;
+      const prices = rows.map(row => Math.round((row.price ?? 0) * 100));
+      if (rows.some(({ price }, i) => price == null || price < 0 ||
+          !Number.isSafeInteger(prices[i]) || prices[i] / 100 !== price)) {
+        this.error.set(this.translate.instant('MODIFIER_EDITOR.INVALID_PRICE'));
+        return;
+      }
+      const images = rows.map(row => row.image);
+      if (images.some(file => file && !this.photoFor(file))) {
+        this.error.set(this.translate.instant('MODIFIER_EDITOR.MISSING_PHOTO'));
+        return;
+      }
+      const min = minChoices ?? (required ? 1 : 0);
+      const max = maxChoices ?? rows.length;
+      if (multi && (!Number.isInteger(min) || !Number.isInteger(max) ||
+          min < (required ? 1 : 0) || max < 1 || min > max || max > rows.length)) {
+        this.error.set(this.translate.instant('MODIFIER_EDITOR.INVALID_LIMITS'));
+        return;
+      }
+      const group: ProductChoiceOptions = { choices, multi };
+      if (prices.some(Boolean)) group.prices_cents = prices;
+      if (images.some(Boolean)) group.image_filenames = images;
+      if (multi && minChoices != null) group.min_choices = minChoices;
+      if (multi && maxChoices != null) group.max_choices = maxChoices;
+      options = multi || group.prices_cents || group.image_filenames ? group : choices;
     } else if (this.questionDraft.type === 'scale') {
       if (this.questionDraft.scaleMin >= this.questionDraft.scaleMax) {
         this.error.set(this.translate.instant('PRODUCTS.QUESTION_SCALE_INVALID'));

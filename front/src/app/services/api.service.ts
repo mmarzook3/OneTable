@@ -1471,11 +1471,23 @@ export interface ProductBulkImportConfirmResult {
   product_ids: number[];
 }
 
+export interface ProductChoiceOptions {
+  choices: string[];
+  multi?: boolean;
+  /** Parallel to choices. Zero is free and an empty filename means no photo. */
+  prices_cents?: number[];
+  image_filenames?: string[];
+  min_choices?: number;
+  max_choices?: number;
+}
+
+export type ProductQuestionOptions = string[] | { min: number; max: number } | ProductChoiceOptions;
+
 export interface ProductQuestion {
   id: number;
   type: 'choice' | 'scale' | 'text';
   label: string;
-  options?: string[] | { min: number; max: number } | { choices: string[]; multi?: boolean } | null;
+  options?: ProductQuestionOptions | null;
   /** True when choice options use multi-select ({ choices, multi: true }) */
   multi?: boolean;
   required?: boolean;
@@ -1492,7 +1504,7 @@ export type ProductQuestionStaff = Omit<ProductQuestion, 'sort_order' | 'require
 export interface ProductQuestionCreatePayload {
   type: 'choice' | 'scale' | 'text';
   label: string;
-  options?: string[] | { min: number; max: number } | { choices: string[]; multi?: boolean } | null;
+  options?: ProductQuestionOptions | null;
   sort_order?: number;
   required?: boolean;
 }
@@ -1500,7 +1512,7 @@ export interface ProductQuestionCreatePayload {
 export interface ProductQuestionUpdatePayload {
   type?: 'choice' | 'scale' | 'text';
   label?: string;
-  options?: string[] | { min: number; max: number } | { choices: string[]; multi?: boolean } | null;
+  options?: ProductQuestionOptions | null;
   sort_order?: number;
   required?: boolean;
 }

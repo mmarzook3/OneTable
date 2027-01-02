@@ -18,7 +18,7 @@ from zoneinfo import ZoneInfo
 import csv
 from io import BytesIO, StringIO
 from pathlib import Path
-from typing import Annotated, Any, Dict, List, Tuple
+from typing import Annotated, Any, Dict, List, Literal, Tuple
 from urllib.parse import quote
 from uuid import uuid4
 
@@ -153,8 +153,10 @@ from .line_modifiers import (
     validate_and_normalize_line_modifiers,
 )
 from .product_customization import (
+    add_choice_extras,
     choice_options_is_multi,
     customization_dicts_equal,
+    validate_choice_options,
     validate_and_normalize_customization_answers,
 )
 from .order_notes import normalize_order_note, order_notes_equal
@@ -1552,7 +1554,7 @@ def create_public_satisfecho_delivery_order(
         raise HTTPException(status_code=400, detail=str(coverage_err))
 
     lines = [
-        {"product_id": it.product_id, "quantity": it.quantity, "notes": it.notes}
+        it.model_dump(include={"product_id", "quantity", "notes", "source", "customization_answers"})
         for it in body.items
     ]
     fee = tenant_delivery_fee_cents(tenant)
@@ -6417,44 +6419,26 @@ def list_product_questions(
 
 
 def _validate_product_question_options(
-    qtype: models.ProductQuestionType, options: dict | list | None
+    qtype: models.ProductQuestionType, options: dict | list | None, session: Session, tenant_id: int
 ) -> dict | list | None:
     """Normalize and validate options for choice / scale / text."""
     if qtype == models.ProductQuestionType.text:
         return None
     if qtype == models.ProductQuestionType.choice:
-        if options is None:
-            raise HTTPException(
-                status_code=422,
-                detail="choice questions require options as a non-empty list of strings or {choices, multi}",
-            )
-        if isinstance(options, list):
-            opts = [str(x).strip() for x in options if str(x).strip()]
-            if not opts:
-                raise HTTPException(
-                    status_code=422,
-                    detail="choice questions require at least one option",
-                )
-            return opts
-        if isinstance(options, dict):
-            multi = bool(options.get("multi"))
-            raw_choices = options.get("choices")
-            if not isinstance(raw_choices, list):
-                raise HTTPException(
-                    status_code=422,
-                    detail="choice options must be a list of strings or {choices: string[], multi?: boolean}",
-                )
-            opts = [str(x).strip() for x in raw_choices if str(x).strip()]
-            if not opts:
-                raise HTTPException(
-                    status_code=422,
-                    detail="choice questions require at least one option in choices",
-                )
-            return {"choices": opts, "multi": multi}
-        raise HTTPException(
-            status_code=422,
-            detail="choice options must be a JSON array of strings or {choices: string[], multi?: boolean}",
-        )
+        result = validate_choice_options(options)
+        if isinstance(result, dict):
+            names = set(result.get("image_filenames", [])) - {""}
+            if names:
+                owned = set(session.exec(
+                    select(models.Product.image_filename).where(
+                        models.Product.tenant_id == tenant_id,
+                        models.Product.image_filename.in_(names),
+                    )
+                ).all())
+                folder = UPLOADS_DIR / str(tenant_id) / "products"
+                if names != owned or any(not (folder / name).is_file() for name in names):
+                    raise HTTPException(422, "Unknown product image")
+        return result
     if qtype == models.ProductQuestionType.scale:
         if options is None or not isinstance(options, dict):
             raise HTTPException(
@@ -6502,7 +6486,7 @@ def create_product_question(
     lab = body.label.strip() if isinstance(body.label, str) else body.label
     if not lab:
         raise HTTPException(status_code=422, detail="label cannot be empty")
-    opts = _validate_product_question_options(body.type, body.options)
+    opts = _validate_product_question_options(body.type, body.options, session, current_user.tenant_id)
     question = models.ProductQuestion(
         tenant_id=current_user.tenant_id,
         product_id=product_id,
@@ -6579,9 +6563,11 @@ def update_product_question(
         question.required = body.required
 
     if body.options is not None:
-        question.options = _validate_product_question_options(new_type, body.options)
+        question.options = _validate_product_question_options(
+            new_type, body.options, session, current_user.tenant_id
+        )
     elif body.type is not None and body.type != old_type:
-        question.options = _validate_product_question_options(new_type, None)
+        question.options = _validate_product_question_options(new_type, None, session, current_user.tenant_id)
 
     if body.type is not None:
         question.type = body.type
@@ -13364,16 +13350,20 @@ def get_menu(
 
 
 class TableCartItemCreate(_BaseModel):
+    model_config = {"extra": "forbid"}
+
     session_id: str = Field(min_length=8, max_length=128)
     customer_name: str | None = Field(default=None, max_length=120)
     product_id: int
     quantity: int = Field(default=1, ge=1, le=99)
     notes: str | None = Field(default=None, max_length=500)
-    source: str | None = None
+    source: Literal["product", "tenant_product"] | None = None
     customization_answers: dict[str, Any] | None = None
 
 
 class TableCartItemUpdate(_BaseModel):
+    model_config = {"extra": "forbid"}
+
     session_id: str = Field(min_length=8, max_length=128)
     quantity: int | None = Field(default=None, ge=0, le=99)
     notes: str | None = Field(default=None, max_length=500)
@@ -13391,37 +13381,61 @@ def _table_allows_shared_cart(
     return bool(table.is_active and not _is_take_away_table(table))
 
 
+def _price_table_line(
+    session: Session, table: models.Table, location: models.TenantLocation | None,
+    tp: models.TenantProduct | None, product_id: int | None,
+    base_price: int, answers: dict | None, on_date: date,
+) -> tuple[dict | None, str | None, dict]:
+    product = session.get(models.Product, product_id) if product_id is not None else None
+    if product_id is not None and (not product or product.tenant_id != table.tenant_id):
+        raise HTTPException(400, "Product not found")
+    price = location_svc.effective_line_price(
+        session, location, tenant_product_id=tp.id if tp else None,
+        product_id=product_id, base_price_cents=base_price, on_date=on_date,
+    )
+    normalized, summary, extras = validate_and_normalize_customization_answers(
+        session, table.tenant_id, product_id, answers
+    )
+    category = product.category if product else None
+    if tp is not None and tp.catalog_id is not None:
+        catalog = session.get(models.ProductCatalog, tp.catalog_id)
+        category = catalog.category if catalog else None
+    applied = promo_svc.resolve_line_price(
+        session, tenant_id=table.tenant_id, list_price_cents=price,
+        product_category=category, channel=models.OrderChannel.table.value,
+    )
+    add_choice_extras(applied, extras)
+    return normalized, summary, applied
+
+
 def _resolve_menu_cart_product(
-    session: Session, tenant_id: int, product_id: int, source: str | None
-) -> tuple[str, int]:
-    """Return (product_name, price_cents) for a menu cart line. Raises HTTPException if missing."""
-    if source == "tenant_product" or source is None:
+    session: Session, table: models.Table, body: TableCartItemCreate
+) -> tuple[str, int, dict | None]:
+    tp = None
+    if body.source != "product":
         tp = session.exec(
             select(models.TenantProduct).where(
-                models.TenantProduct.id == product_id,
-                models.TenantProduct.tenant_id == tenant_id,
+                models.TenantProduct.id == body.product_id,
+                models.TenantProduct.tenant_id == table.tenant_id,
             )
         ).first()
-        if tp:
-            price = tp.price_cents
-            if price is None and tp.product_id:
-                linked = session.get(models.Product, tp.product_id)
-                price = linked.price_cents if linked else None
-            if price is None:
-                raise HTTPException(status_code=400, detail=f"Menu item «{tp.name}» has no price.")
-            return tp.name, int(price)
-        if source == "tenant_product":
-            raise HTTPException(status_code=400, detail=f"TenantProduct {product_id} not found")
-
-    product = session.exec(
-        select(models.Product).where(
-            models.Product.id == product_id,
-            models.Product.tenant_id == tenant_id,
-        )
-    ).first()
-    if not product:
-        raise HTTPException(status_code=400, detail=f"Product {product_id} not found")
-    return product.name, int(product.price_cents)
+        if tp is None and body.source == "tenant_product":
+            raise HTTPException(400, "TenantProduct not found")
+    if tp:
+        name, pid = tp.name, tp.product_id
+        price = _price_cents_from_tenant_product_row(session, tp)
+    else:
+        product = session.get(models.Product, body.product_id)
+        if not product or product.tenant_id != table.tenant_id:
+            raise HTTPException(400, "Product not found")
+        name, pid, price = product.name, product.id, product.price_cents
+    if price is None:
+        raise HTTPException(400, "Menu item has no price")
+    location, _ = location_svc.location_context(session, table)
+    answers, _, applied = _price_table_line(
+        session, table, location, tp, pid, price, body.customization_answers, date.today()
+    )
+    return name, applied["price_cents"], answers
 
 
 def _cart_response(shared: bool, cart: dict, *, reason: str | None = None) -> JSONResponse:
@@ -13483,9 +13497,7 @@ def add_table_cart_item(
     if r is None:
         raise HTTPException(status_code=503, detail="Shared cart temporarily unavailable")
 
-    name, price = _resolve_menu_cart_product(
-        session, table.tenant_id, body.product_id, body.source
-    )
+    name, price, answers = _resolve_menu_cart_product(session, table, body)
     cart = table_cart_svc.add_item(
         r,
         table.id,
@@ -13497,7 +13509,7 @@ def add_table_cart_item(
         quantity=body.quantity,
         notes=body.notes,
         source=body.source,
-        customization_answers=body.customization_answers,
+        customization_answers=answers,
     )
     _publish_cart_updated(table)
     return _cart_response(True, cart)
@@ -13847,7 +13859,7 @@ def _price_cents_from_tenant_product_row(
             return pp.price_cents
     if tp.product_id:
         p = session.get(models.Product, tp.product_id)
-        if p is not None and p.price_cents is not None:
+        if p is not None and p.tenant_id == tp.tenant_id and p.price_cents is not None:
             return p.price_cents
     return None
 
@@ -14324,34 +14336,9 @@ def create_order(
             price_cents=price_cents,
             product_name=product_name,
         )
-        price_cents = location_svc.effective_line_price(
-            session,
-            location,
-            tenant_product_id=(
-                int(line_tenant_product.id)
-                if line_tenant_product is not None and line_tenant_product.id is not None
-                else None
-            ),
-            product_id=effective_product_id,
-            base_price_cents=price_cents,
-            on_date=order_date,
-        )
-
-        # Apply eligible line promo (#322) — discount tax-inclusive list price, recompute tax
-        product_category = None
-        eff_product = session.get(models.Product, effective_product_id)
-        if eff_product and eff_product.category:
-            product_category = eff_product.category
-        elif line_tenant_product is not None:
-            catalog_item = session.get(models.ProductCatalog, line_tenant_product.catalog_id)
-            if catalog_item and catalog_item.category:
-                product_category = catalog_item.category
-        promo_applied = promo_svc.resolve_line_price(
-            session,
-            tenant_id=table.tenant_id,
-            list_price_cents=price_cents,
-            product_category=product_category,
-            channel=models.OrderChannel.table.value,
+        item_answers, cust_summary, promo_applied = _price_table_line(
+            session, table, location, line_tenant_product, effective_product_id,
+            price_cents, item.customization_answers, order_date,
         )
         list_price_cents = promo_applied["list_price_cents"]
         unit_discount_cents = promo_applied["discount_cents"]
@@ -14365,12 +14352,6 @@ def create_order(
         tax_rate = effective_tax.rate_percent if effective_tax else 0
         line_tax_cents = _tax_amount_cents_inclusive(price_cents, item.quantity, tax_rate) if effective_tax else 0
 
-        # Check if this product already exists in the order with same customization (only active, non-removed items)
-        # Match by effective_product_id and same customization_answers so we merge only when preferences match
-        raw_answers = item.customization_answers if hasattr(item, "customization_answers") else None
-        item_answers, cust_summary = validate_and_normalize_customization_answers(
-            session, table.tenant_id, effective_product_id, raw_answers
-        )
         raw_lm = getattr(item, "line_modifiers", None)
         norm_modifiers, lm_summary = validate_and_normalize_line_modifiers(raw_lm)
         existing_items = session.exec(
@@ -14401,6 +14382,8 @@ def create_order(
                 and line_modifiers_equal(getattr(ei, "line_modifiers", None), norm_modifiers)
                 and order_notes_equal(ei.notes, item_note)
                 and (getattr(ei, "promo_id", None) == promo_id)
+                and ei.list_price_cents == list_price_cents
+                and ei.discount_cents == unit_discount_cents
                 and (getattr(ei, "price_cents", None) == price_cents)
             ):
                 existing_item = ei
@@ -14895,7 +14878,7 @@ def create_offline_cash_order_endpoint(
     from app.offline_order_service import create_offline_cash_order
 
     lines = [
-        {"product_id": it.product_id, "quantity": it.quantity, "notes": it.notes}
+        it.model_dump(include={"product_id", "quantity", "notes", "source", "customization_answers"})
         for it in body.items
     ]
     order, outcome = create_offline_cash_order(
@@ -14976,7 +14959,7 @@ def create_satisfecho_delivery_order_endpoint(
     from app.delivery_order_service import create_satisfecho_delivery_order
 
     lines = [
-        {"product_id": it.product_id, "quantity": it.quantity, "notes": it.notes}
+        it.model_dump(include={"product_id", "quantity", "notes", "source", "customization_answers"})
         for it in body.items
     ]
     order, outcome = create_satisfecho_delivery_order(

@@ -681,6 +681,24 @@
     "CONFIRM_TABLE": "I confirm I am ordering for {{table}}.",
     "CONFIRM_TABLE_REQUIRED": "Please confirm that you are ordering for {{table}}."
   },
+  "MODIFIER_EDITOR": {
+    "NAME_REQUIRED": "Nommez chaque option.",
+    "OPTION": "Option",
+    "PRICE": "Supplément",
+    "PHOTO": "Photo du produit",
+    "NONE": "Sans photo",
+    "ADD": "Ajouter une option",
+    "REMOVE": "Retirer l’option",
+    "MIN": "Sélections minimales",
+    "MAX": "Sélections maximales",
+    "INVALID_PRICE": "Saisissez un prix positif ou nul avec deux décimales au maximum.",
+    "INVALID_LIMITS": "Utilisez des entiers dans la limite du nombre d’options. Le maximum doit être au moins égal à un et au minimum choisi.",
+    "MISSING_PHOTO": "Photo indisponible. Remplacez-la ou retirez-la avant d’enregistrer ou de copier.",
+    "COPY_TO": "Copier le groupe vers",
+    "COPY": "Copier le groupe",
+    "COPIED": "Groupe copié vers {{name}}.",
+    "FAILED": "Impossible de copier le groupe."
+  },
   "PRODUCTS": {
     "TITLE": "Produits",
     "ADD_PRODUCT": "Ajouter un produit",

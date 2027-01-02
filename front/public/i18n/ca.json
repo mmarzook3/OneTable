@@ -806,6 +806,24 @@
     "CONFIRM_TABLE": "I confirm I am ordering for {{table}}.",
     "CONFIRM_TABLE_REQUIRED": "Please confirm that you are ordering for {{table}}."
   },
+  "MODIFIER_EDITOR": {
+    "NAME_REQUIRED": "Posa un nom a cada opció.",
+    "OPTION": "Opció",
+    "PRICE": "Suplement",
+    "PHOTO": "Foto del producte",
+    "NONE": "Sense foto",
+    "ADD": "Afegeix una opció",
+    "REMOVE": "Elimina l’opció",
+    "MIN": "Seleccions mínimes",
+    "MAX": "Seleccions màximes",
+    "INVALID_PRICE": "Introdueix un preu no negatiu amb fins a dos decimals.",
+    "INVALID_LIMITS": "Fes servir enters que no superin el nombre d’opcions. El màxim ha de ser almenys un i no pot ser inferior al mínim.",
+    "MISSING_PHOTO": "Foto no disponible. Canvia-la o treu-la abans de desar o copiar.",
+    "COPY_TO": "Copia el grup a",
+    "COPY": "Copia el grup",
+    "COPIED": "Grup copiat a {{name}}.",
+    "FAILED": "No s’ha pogut copiar el grup."
+  },
   "PRODUCTS": {
     "TITLE": "Productes",
     "ADD_PRODUCT": "Afegir producte",

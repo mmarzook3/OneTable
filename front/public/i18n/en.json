@@ -1067,6 +1067,24 @@
     "ADDED_BY_GUEST": "Added by another guest",
     "PLACE_OWN_ITEMS_ONLY": "Add your own items before placing an order. Other guests’ items stay in the shared cart until they place their order."
   },
+  "MODIFIER_EDITOR": {
+    "NAME_REQUIRED": "Give each option a name.",
+    "OPTION": "Option",
+    "PRICE": "Extra charge",
+    "PHOTO": "Product photo",
+    "NONE": "No photo",
+    "ADD": "Add option",
+    "REMOVE": "Remove option",
+    "MIN": "Minimum selections",
+    "MAX": "Maximum selections",
+    "INVALID_PRICE": "Enter a non-negative price with up to two decimal places.",
+    "INVALID_LIMITS": "Use whole numbers within the option count. The maximum must be at least one and no less than the minimum.",
+    "MISSING_PHOTO": "Photo unavailable. Choose another photo or clear it before saving or copying.",
+    "COPY_TO": "Copy group to",
+    "COPY": "Copy group",
+    "COPIED": "Group copied to {{name}}.",
+    "FAILED": "Could not copy the group."
+  },
   "PRODUCTS": {
     "TITLE": "Products",
     "ADD_PRODUCT": "Add Product",
