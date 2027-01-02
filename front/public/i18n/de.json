@@ -604,6 +604,7 @@
     "LOGOUT": "Abmelden"
   },
   "MENU": {
+    "NAV_MENU": "Menü",
     "KCAL": "Bestätigte kcal pro Portion (sonst leer lassen)",
     "PHOTO_BATCH": "Mehrere Fotos",
     "PHOTO_HINT": "Dateinamen wie Produktnamen wählen. Vorhandene Fotos bleiben erhalten.",

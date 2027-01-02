@@ -604,6 +604,7 @@
     "LOGOUT": "Cerrar sesión"
   },
   "MENU": {
+    "NAV_MENU": "Menú",
     "KCAL": "Kcal verificadas por ración (en blanco si se desconocen)",
     "PHOTO_BATCH": "Fotos en lote",
     "PHOTO_HINT": "Usa nombres de producto. Se conservan las fotos existentes.",
