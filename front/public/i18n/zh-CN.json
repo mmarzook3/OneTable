@@ -729,6 +729,11 @@
     "GO_DASHBOARD": "打开员工控制台"
   },
   "MENU": {
+    "CLUB_LINK": "输入私人会员码累积奖励（可选）",
+    "CLUB_EXISTING": "打开已保存的会员卡链接或咨询店员。",
+    "CLUB_REWARD": "奖励",
+    "CLUB_READY": "奖励可用，请在付款前向店员兑换。",
+    "CLUB_SECRET": "显示私人会员码",
     "SAVINGS": "已优惠",
     "PROMO_RETRY": "检查优惠码和购物车，或清除优惠码后重新确认。",
     "SCHEDULE_RESTORED": "已恢复原订单。付款前请核对时间。",

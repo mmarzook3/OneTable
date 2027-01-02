@@ -2040,6 +2040,7 @@ def public_loyalty_program_info(
         "tenant_name": tenant.name,
         "program_name": program.program_name,
         "mode": program.mode,
+        "currency_code": tenant.currency_code or "GBP",
         "earn_units_per_order": program.earn_units_per_order,
         "redemption_threshold": program.redemption_threshold,
         "reward_discount_cents": program.reward_discount_cents,
@@ -2076,7 +2077,8 @@ def public_loyalty_join(
             phone = normalize_phone_e164(body.phone, settings.default_phone_country)
         except ValueError:
             phone = body.phone.strip()[:40] or None
-    membership = loyalty_svc.join_program(
+    response.headers["Cache-Control"] = "private, no-store"
+    membership, created = loyalty_svc.join_program(
         session,
         tenant_id=tenant_id,
         display_name=body.display_name,
@@ -2086,6 +2088,9 @@ def public_loyalty_join(
         birthday_day=body.birthday_day,
         referral_code=body.referral_code,
     )
+    if not created:
+        # Contact details alone do not prove ownership of the saved card.
+        return {"ok": False, "already_joined": True, "membership": {"id": membership.id}}
     program = loyalty_svc.get_program(session, tenant_id)
     pass_info = {}
     if program:
@@ -2117,6 +2122,7 @@ def public_loyalty_balance(
     member_token: str,
     session: Session = Depends(get_session),
 ) -> dict:
+    response.headers["Cache-Control"] = "private, no-store"
     membership = session.exec(
         select(models.LoyaltyMembership).where(
             models.LoyaltyMembership.member_token == member_token
@@ -2125,11 +2131,16 @@ def public_loyalty_balance(
     if not membership:
         raise HTTPException(status_code=404, detail="Membership not found")
     program = session.get(models.LoyaltyProgram, membership.program_id)
+    if not program or program.tenant_id != membership.tenant_id or not program.enabled:
+        raise HTTPException(404, "Membership not found")
+    public = loyalty_svc.membership_to_dict(membership, include_token=False, program=program)
+    tenant = session.get(models.Tenant, membership.tenant_id)
     return {
-        "membership": loyalty_svc.membership_to_dict(
-            membership, include_token=False, program=program
-        ),
-        "program": loyalty_svc.program_to_dict(program) if program else None,
+        "membership": {key: public[key] for key in (
+            "id", "tenant_id", "program_id", "display_name", "balance", "vip_tier", "referral_code",
+            "lifetime_earn_units",
+        )},
+        "program": {**loyalty_svc.program_to_dict(program), "currency_code": tenant.currency_code or "GBP"},
         "wallet": loyalty_svc.wallet_pass_status(program),
     }
 
@@ -13493,6 +13504,24 @@ def _resolve_menu_cart_product(
     return name, applied["price_cents"], answers
 
 
+class GuestCard(_BaseModel):
+    member_token: str = Field(min_length=16, max_length=64)
+
+
+@app.post("/menu/{table_token}/loyalty-card")
+@public_menu_ip_limit()
+def guest_loyalty_card(table_token: str, body: GuestCard, request: Request, response: Response,
+                       session: Session = Depends(get_session)) -> dict:
+    table = session.exec(select(models.Table).where(models.Table.token == table_token)).first()
+    if not table or not table.is_ordering_enabled:
+        raise HTTPException(404, "Membership not found")
+    member = loyalty_svc.guest_member(session, table.tenant_id, body.member_token)
+    program = session.get(models.LoyaltyProgram, member.program_id)
+    response.headers["Cache-Control"] = "private, no-store"
+    return {"balance": member.balance, "program_name": program.program_name, "mode": program.mode,
+            "redemption_threshold": program.redemption_threshold, "reward_discount_cents": program.reward_discount_cents}
+
+
 class BasketQuote(_BaseModel):
     items: list[models.OrderItemCreate] = Field(min_length=1, max_length=100)
     promo_code: str | None = Field(default=None, max_length=32)
@@ -14202,6 +14231,11 @@ def create_order(
             redis_conn.delete(attempts_key)
             redis_conn.delete(lock_key)
 
+    guest_member_id = None
+    if order_data.loyalty_token:
+        if ordering_mode != "automatic" or order_data.location_confirmed is not True:
+            raise HTTPException(409, "A confirmed personal order is required")
+        guest_member_id = loyalty_svc.guest_member(session, table.tenant_id, order_data.loyalty_token).id
     checkout_promos = None
     if order_data.promo_code and order_data.expected_total_cents is None:
         raise HTTPException(409, "Review the basket total before applying a code")
@@ -14232,6 +14266,7 @@ def create_order(
             table_id=table.id,
             tenant_id=table.tenant_id,
             scheduled_for=schedule,
+            loyalty_membership_id=guest_member_id,
             status=models.OrderStatus.pending,
             session_id=(order_data.session_id or "").strip() or None
             if ordering_mode == "automatic"

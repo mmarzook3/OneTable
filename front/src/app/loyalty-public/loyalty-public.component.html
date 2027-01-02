@@ -42,9 +42,11 @@
             </p>
           }
           @if (memberToken()) {
+            <app-reward-progress [program]="p" [balance]="balance()" [token]="memberToken() || ''"
+              [currency]="p.currency_code || 'GBP'" />
             <p class="token-hint">{{ 'LOYALTY_PUBLIC.KEEP_LINK' | translate }}</p>
             <p class="token">
-              <code>{{ origin }}/loyalty/card/{{ memberToken() }}</code>
+              <a [href]="origin + '/loyalty/card/' + memberToken()" rel="noreferrer"><code>{{ origin }}/loyalty/card/{{ memberToken() }}</code></a>
             </p>
           }
           @if (applePkpassUrl() || googleSaveUrl()) {

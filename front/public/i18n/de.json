@@ -604,6 +604,11 @@
     "LOGOUT": "Abmelden"
   },
   "MENU": {
+    "CLUB_LINK": "Mit privatem Kartencode sammeln (optional)",
+    "CLUB_EXISTING": "Gespeicherten Kartenlink nutzen oder Personal fragen.",
+    "CLUB_REWARD": "Prämie",
+    "CLUB_READY": "Prämie verfügbar. Vor Zahlung beim Personal einlösen.",
+    "CLUB_SECRET": "Privaten Kartencode anzeigen",
     "SAVINGS": "Sie sparen",
     "PROMO_RETRY": "Code und Warenkorb prüfen oder Code löschen und erneut bestätigen.",
     "SCHEDULE_RESTORED": "Bestellung wiederhergestellt. Bitte vor dem Bezahlen die Zeit prüfen.",

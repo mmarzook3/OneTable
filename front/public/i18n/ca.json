@@ -729,6 +729,11 @@
     "GO_DASHBOARD": "Obrir el panell del personal"
   },
   "MENU": {
+    "CLUB_LINK": "Acumula punts amb el codi privat (opcional)",
+    "CLUB_EXISTING": "Utilitza l’enllaç desat o demana ajuda.",
+    "CLUB_REWARD": "Recompensa",
+    "CLUB_READY": "Premi disponible. Demana el bescanvi abans de pagar.",
+    "CLUB_SECRET": "Mostra el codi privat",
     "SAVINGS": "Estalvies",
     "PROMO_RETRY": "Comprova el codi i la cistella o esborra el codi i confirma de nou.",
     "SCHEDULE_RESTORED": "Comanda original recuperada. Revisa l’hora abans de pagar.",

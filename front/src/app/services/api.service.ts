@@ -1181,6 +1181,7 @@ export type PricePromotionCreate = PricePromotionUpdate &
   Pick<PricePromotion, 'name' | 'percent_off' | 'category'> & { promo_type?: string };
 
 export interface LoyaltyProgram {
+  currency_code?: string;
   id: number;
   tenant_id: number;
   enabled: boolean;
@@ -1208,6 +1209,7 @@ export interface LoyaltyProgram {
 }
 
 export interface LoyaltyProgramPublic {
+  currency_code?: string;
   tenant_id: number;
   tenant_name: string;
   program_name: string;
@@ -2385,6 +2387,7 @@ export interface OrderItemCreate {
 }
 
 export interface OrderCreate {
+  loyalty_token?: string;
   sms_consent?: boolean;
   sms_phone?: string;
   items: OrderItemCreate[];
@@ -2402,6 +2405,8 @@ export interface OrderCreate {
   promo_code?: string;
   expected_total_cents?: number;
 }
+
+export type GuestReward = Pick<LoyaltyProgramPublic, 'program_name' | 'mode' | 'redemption_threshold' | 'reward_discount_cents'> & {balance: number};
 
 export interface GuestBanner {
   name: string;
@@ -4300,6 +4305,10 @@ export class ApiService {
       params = params.set('staff_access', staffAccess);
     }
     return this.http.get<MenuResponse>(`${this.apiUrl}/menu/${tableToken}`, { params });
+  }
+
+  checkGuestCard(tableToken: string, member_token: string): Observable<GuestReward> {
+    return this.http.post<GuestReward>(`${this.apiUrl}/menu/${tableToken}/loyalty-card`, {member_token});
   }
 
   quoteBasket(tableToken: string, items: OrderItemCreate[], promo_code?: string): Observable<GuestQuote> {

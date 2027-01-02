@@ -739,6 +739,25 @@
           <p role="status">{{ 'MENU.SAVINGS' | translate }} · {{ formatPrice(getTotal() - checkoutTotal()) }}</p>
         }
       }
+      @if (loyaltyUrl() && automaticMode()) {
+        <label class="cart-order-notes-label" for="member-code">{{ 'MENU.CLUB_LINK' | translate }}</label>
+        <div class="receipt-choice">
+          <input class="name-input" id="member-code" type="password" maxlength="64" autocomplete="off"
+            [ngModel]="memberCode" (ngModelChange)="clearMember($event)" [disabled]="submitting()" />
+          @if (memberCode) {
+            <button type="button" class="btn-secondary" (click)="clearMember()" [disabled]="submitting()">× {{ 'COMMON.CANCEL' | translate }}</button>
+          }
+        </div>
+        @if (memberCode && !reward()) {
+          <button type="button" data-testid="attach-member" class="btn-secondary" (click)="checkMember()" [disabled]="checkingCard() || submitting()">
+            {{ (checkingCard() ? 'COMMON.LOADING' : 'COMMON.CONFIRM') | translate }}
+          </button>
+        }
+        @if (memberError()) { <p role="alert">{{ 'LOYALTY_PUBLIC.CARD_NOT_FOUND' | translate }}</p> }
+        @if (reward(); as club) {
+          <app-reward-progress [program]="club" [balance]="club.balance" [currency]="tenantCurrencyCode()" />
+        }
+      }
       <div class="cart-order-notes">
         <label class="cart-order-notes-label" for="cart-order-notes">{{ 'MENU.ORDER_NOTES' | translate }}</label>
         <textarea id="cart-order-notes" class="cart-comment-input" rows="2" [(ngModel)]="orderNotes"
@@ -789,7 +808,7 @@
       </button>
     } @else {
       <button class="place-order-btn" (click)="submitOrder()"
-        [disabled]="submitting() || smsInvalid() || !getTotalItems() || !orderingAllowed() || (automaticMode() && !tableConfirmed()) || (promotionCheckout() && !quote())">
+        [disabled]="submitting() || smsInvalid() || !getTotalItems() || !orderingAllowed() || (automaticMode() && !tableConfirmed()) || (promotionCheckout() && !quote()) || (!!memberCode && !reward())">
         @if (submitting()) {
         <span class="btn-loading">
           <span class="spinner-small"></span>
