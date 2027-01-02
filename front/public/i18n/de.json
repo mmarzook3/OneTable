@@ -604,6 +604,7 @@
     "LOGOUT": "Abmelden"
   },
   "MENU": {
+    "EMAIL_RECEIPT": "Zahlungsbeleg per E-Mail über Stripe senden",
     "CHECK_WITH_STAFF": "Beim Personal nachfragen",
     "REPEAT_ITEM": "Prüfen und erneut bestellen",
     "EXTRAS": "Mehr aus der Karte",

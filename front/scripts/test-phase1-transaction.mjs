@@ -295,6 +295,9 @@ async function main() {
     await guest.type('.cart-item-comment-field textarea', itemNote);
     const typedNote = await guest.$eval('.cart-item-comment-field textarea', el => el.value);
     assert.equal(typedNote, itemNote, `Typed item note length ${typedNote.length}, expected ${itemNote.length}`);
+    await guest.click('.review-basket');
+    await guest.waitForSelector('.checkout-lines', {visible: true});
+    assert.equal(await guest.$$eval('.checkout-lines > div', rows => rows.length), 1);
     await guest.type('#cart-order-notes', orderNote);
     await guest.click('.table-confirmation input');
     passed.push(stage);

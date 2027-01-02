@@ -729,6 +729,7 @@
     "GO_DASHBOARD": "打开员工控制台"
   },
   "MENU": {
+    "EMAIL_RECEIPT": "通过 Stripe 将付款收据发送到我的邮箱",
     "CHECK_WITH_STAFF": "请咨询店员",
     "REPEAT_ITEM": "查看并再次下单",
     "EXTRAS": "更多菜品",

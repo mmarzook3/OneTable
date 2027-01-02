@@ -227,6 +227,35 @@ export class MenuComponent implements OnInit, OnDestroy {
 
   // New UI state
   cartExpanded = linkedSignal({ source: computed(() => this.cart().length > 0), computation: () => false });
+  checkoutOpen = linkedSignal({ source: this.cartExpanded, computation: () => false });
+  receiptRequested = false;
+  receiptEmail = '';
+
+  changeCheckout(open: boolean, content: HTMLElement) {
+    if (this.submitting()) return;
+    this.tableConfirmed.set(false);
+    this.checkoutOpen.set(open);
+    content.scrollTop = 0;
+    content.focus({preventScroll: true});
+  }
+
+  private resetGuestPayment() {
+    this.showPaymentModal.set(false); this.showPaymentOptions.set(false);
+    this.processingPayment.set(false); this.paymentRequestSending.set(false);
+    this.paymentSuccess.set(false); this.customerItemCheckout.set(false);
+    this.currentOrderId = 0; this.clientSecret = ''; this.paymentIntentId = '';
+    this.clearReceipt();
+    this.scopedStripeAttempt = false;
+    this.cardElement?.destroy(); this.cardElement = null; this.stripe = null;
+    this.stripeConnectedAccountId = null;
+    this.pendingOrderIdempotencyKey = null;
+    this.checkoutAfterRefresh = null;
+  }
+
+  clearReceipt() {
+    this.receiptRequested = false;
+    this.receiptEmail = '';
+  }
   cartPreviews = computed(() => this.cart().filter(item => this.isMyCartItem(item)).slice(-3).map(({product}) =>
     this.products().find(p => p.id === product.id && p._source === product._source) ?? product
   ));
@@ -343,15 +372,7 @@ export class MenuComponent implements OnInit, OnDestroy {
       this.loading.set(true); this.error.set(false); this.tableClosed.set(false);
       this.trackingStale.set(false); this.tableConfirmed.set(false);
       this.loyaltyUrl.set('');
-      this.showPaymentModal.set(false); this.showPaymentOptions.set(false);
-      this.processingPayment.set(false); this.paymentRequestSending.set(false);
-      this.paymentSuccess.set(false); this.customerItemCheckout.set(false);
-      this.currentOrderId = 0; this.clientSecret = ''; this.paymentIntentId = '';
-      this.scopedStripeAttempt = false;
-      this.cardElement?.destroy(); this.cardElement = null; this.stripe = null;
-      this.stripeConnectedAccountId = null;
-      this.pendingOrderIdempotencyKey = null;
-      this.checkoutAfterRefresh = null;
+      this.resetGuestPayment();
       this.resetSms();
       this.smsAvailable.set(false);
       this.submitting.set(false);
@@ -453,7 +474,7 @@ export class MenuComponent implements OnInit, OnDestroy {
           sessionStorage.removeItem(`pin_${token}`);
           this.placedOrders.set([]); this.orderHistory.set([]); this.cart.set([]);
           this.customerName.set(''); this.currentPin = ''; this.showNameModal.set(false);
-          this.checkoutAfterRefresh = null;
+          this.resetGuestPayment();
           this.resetSms();
           this.submitting.set(false);
           this.nameInputValue = '';
@@ -1583,6 +1604,8 @@ export class MenuComponent implements OnInit, OnDestroy {
         this.expandedCommentKeys.set(new Set());
         this.lastOrderId.set(orderId);
         this.showSuccessToast.set(true);
+        this.checkoutOpen.set(false);
+        this.cartExpanded.set(false);
         setTimeout(() => this.showSuccessToast.set(false), 3000);
         this.ordersExpanded.set(true);
         this.submitting.set(false);
@@ -1592,7 +1615,6 @@ export class MenuComponent implements OnInit, OnDestroy {
           this.loadSharedCart();
         } else {
           this.cart.set([]);
-          this.cartExpanded.set(false);
         }
 
         this.checkoutAfterRefresh = response.payment_required || this.immediatePaymentRequired()
@@ -1926,6 +1948,7 @@ export class MenuComponent implements OnInit, OnDestroy {
   // ============================================
   startCheckout(order: PlacedOrder) {
     if (!this.canPayOrder(order)) return;
+    this.clearReceipt();
     this.currentOrderId = order.id;
     this.customerItemCheckout.set(order.customer_payment_state != null);
     this.paymentAmount.set(order.amount_remaining_cents ?? order.total);
@@ -2136,7 +2159,12 @@ export class MenuComponent implements OnInit, OnDestroy {
   }
 
   async processPayment() {
-    if (!this.stripe || !this.cardElement) return;
+    if (!this.stripe || !this.cardElement || this.processingPayment() || this.paymentSuccess()) return;
+    const receipt = this.receiptRequested ? this.receiptEmail.trim() : '';
+    if (this.receiptRequested && (receipt.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(receipt))) {
+      this.cardError.set(this.translate.instant('AUTH.INVALID_EMAIL'));
+      return;
+    }
     const orderId = this.currentOrderId;
     const token = this.tableToken;
     const session = this.sessionId;
@@ -2145,13 +2173,16 @@ export class MenuComponent implements OnInit, OnDestroy {
     this.processingPayment.set(true);
     this.cardError.set('');
     const { error, paymentIntent } = await this.stripe.confirmCardPayment(this.clientSecret, {
-      payment_method: { card: this.cardElement }
-    });
-        if (error) {
-      if (!current()) return;
+      payment_method: { card: this.cardElement },
+      // Clear any previously supplied address on an opted-out retry.
+      receipt_email: receipt,
+    }).catch(() => ({error: {message: this.translate.instant('COMMON.API_REQUEST_FAILED')}}));
+    if (!current()) return;
+    if (error) {
       this.cardError.set(error.message);
       this.processingPayment.set(false);
-    } else if (paymentIntent.status === 'succeeded') {
+    } else if (paymentIntent?.status === 'succeeded') {
+      this.clearReceipt();
       this.api.confirmPayment(
         orderId,
         token,
@@ -2172,11 +2203,16 @@ export class MenuComponent implements OnInit, OnDestroy {
           this.cardError.set('Payment confirmed but failed to update order.');
         }
       });
+    } else {
+      this.processingPayment.set(false);
+      this.cardError.set(this.translate.instant('PAYMENTS.PROCESSING'));
+      this.loadStoredOrders();
     }
   }
 
   cancelPayment() {
     if (this.processingPayment()) return;
+    this.clearReceipt();
     if (this.scopedStripeAttempt && this.paymentIntentId && !this.paymentSuccess()) {
       const token = this.tableToken;
       const session = this.sessionId;

@@ -63,7 +63,7 @@
   </div>
   } @else {
   <!-- Hero Header -->
-  <header class="hero-header" [class.has-bg-image]="tenantHeaderBackgroundFilename()" [style.background-image]="headerBackgroundStyle()">
+  <header class="hero-header" [inert]="checkoutOpen()" [class.has-bg-image]="tenantHeaderBackgroundFilename()" [style.background-image]="headerBackgroundStyle()">
     <div class="hero-overlay"></div>
     <app-language-picker class="menu-language-picker"></app-language-picker>
     <div class="hero-content">
@@ -110,7 +110,7 @@
   </header>
 
   <!-- Sticky Category Navigation -->
-  <nav class="category-nav" data-testid="ordering-menu-discovery">
+  <nav class="category-nav" [inert]="checkoutOpen()" data-testid="ordering-menu-discovery">
     <div class="menu-search-row">
       <label for="ordering-menu-search">{{ 'MENU.SEARCH_MENU' | translate }}</label>
       <div class="menu-search-control">
@@ -206,7 +206,7 @@
   </div>
   }
 
-  <main class="menu-content">
+  <main class="menu-content" [inert]="checkoutOpen()">
     <!-- Current order & status (always show this section so client sees ordered/processed state) -->
     <section class="customer-orders-section" aria-label="Your orders">
       @if (trackingStale()) {
@@ -539,7 +539,8 @@
 
   <!-- Bottom Sheet Cart -->
   @if (cart().length > 0) {
-  <div class="cart-sheet" [class.expanded]="cartExpanded()">
+  <div class="cart-sheet" [class.expanded]="cartExpanded()" [class.checkout-page]="checkoutOpen()">
+    @if (!checkoutOpen()) {
     @if (cartExpanded()) {
     <div class="cart-handle" (click)="cartExpanded.set(false)">
       <span class="handle-bar"></span>
@@ -584,14 +585,22 @@
       </svg>
     </button>
 
+    }
     <!-- Expanded state -->
     @if (cartExpanded()) {
-    <div class="cart-expanded-content">
+    <div class="cart-expanded-content" tabindex="-1" #cartPanel>
+      @if (checkoutOpen()) {
+        <div class="checkout-heading">
+          <button type="button" class="back-basket" [disabled]="submitting()" (click)="changeCheckout(false, cartPanel)">‹ {{ 'COMMON.BACK' | translate }}</button>
+          <h2>{{ 'MENU.CHECKOUT' | translate }}</h2>
+        </div>
+      }
       <div class="basket-location-context">
         <span>{{ 'MENU.YOUR_ITEMS_TOTAL' | translate }}</span>
         <strong>{{ locationName() || tenantName() }}</strong>
         <small>{{ tableName() }}</small>
       </div>
+      @if (!checkoutOpen()) {
       @if (sharedCartEnabled()) {
       <p class="cart-shared-hint">{{ 'MENU.SHARED_CART_HINT' | translate }}</p>
       }
@@ -660,6 +669,22 @@
           }
         </details>
       }
+      } @else {
+      <section class="checkout-lines">
+        @for (item of cart(); track getCartRenderKey(item)) {
+          @if (isMyCartItem(item)) {
+            <div>
+              <span>{{ item.quantity }} × {{ guestLabel(item.product.name) }}
+                @if (formatCustomizationSummary(item.customization_answers, item.customization_summary); as choices) {
+                  <small>{{ choices }}</small>
+                }
+                @if (item.notes) { <small>{{ item.notes }}</small> }
+              </span>
+              <strong>{{ formatPrice(item.product.price_cents * item.quantity) }}</strong>
+            </div>
+          }
+        }
+      </section>
       <div class="cart-order-notes">
         <label class="cart-order-notes-label" for="cart-order-notes">{{ 'MENU.ORDER_NOTES' | translate }}</label>
         <textarea id="cart-order-notes" class="cart-comment-input" rows="2" [(ngModel)]="orderNotes"
@@ -701,7 +726,14 @@
       </label>
       }
 
+      }
     </div>
+    @if (!checkoutOpen()) {
+      <button type="button" class="place-order-btn review-basket" (click)="changeCheckout(true, cartPanel)"
+        [disabled]="submitting() || !getTotalItems() || !orderingAllowed()">
+        {{ 'MENU.CHECKOUT' | translate }} · {{ formatPrice(getTotal()) }}
+      </button>
+    } @else {
       <button class="place-order-btn" (click)="submitOrder()"
         [disabled]="submitting() || smsInvalid() || !getTotalItems() || !orderingAllowed() || (automaticMode() && !tableConfirmed())">
         @if (submitting()) {
@@ -710,9 +742,10 @@
           {{ 'COMMON.LOADING' | translate }}
         </span>
         } @else {
-        {{ (immediatePaymentRequired() ? 'MENU.CHECKOUT' : placedOrders().length > 0 ? 'MENU.ADD_TO_ORDER' : 'MENU.PLACE_ORDER') | translate }}
+        {{ (placedOrders().length > 0 ? 'MENU.ADD_TO_ORDER' : 'MENU.PLACE_ORDER') | translate }} · {{ formatPrice(getTotal()) }}
         }
       </button>
+    }
     }
   </div>
   }
@@ -1291,6 +1324,21 @@
         </div>
 
         <div id="card-element" class="card-element"></div>
+        @if (!paymentSuccess()) {
+          <label class="receipt-choice">
+            <input type="checkbox" data-testid="email-receipt" [checked]="receiptRequested" [disabled]="processingPayment()"
+              (change)="receiptRequested = $any($event.target).checked; receiptEmail = ''; cardError.set('')">
+            {{ 'MENU.EMAIL_RECEIPT' | translate }}
+          </label>
+          @if (receiptRequested) {
+            <label for="receipt-email">{{ 'COMMON.EMAIL' | translate }}</label>
+            <input class="name-input" type="email" id="receipt-email" [disabled]="processingPayment()" autocomplete="email"
+              required email maxlength="254" [(ngModel)]="receiptEmail" #address="ngModel">
+            @if (address.invalid && address.touched) {
+              <p role="alert">{{ 'AUTH.INVALID_EMAIL' | translate }}</p>
+            }
+          }
+        }
 
         @if (cardError()) {
         <div class="card-error">

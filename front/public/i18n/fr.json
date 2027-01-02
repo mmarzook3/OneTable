@@ -604,6 +604,7 @@
     "LOGOUT": "Se déconnecter"
   },
   "MENU": {
+    "EMAIL_RECEIPT": "Recevoir un reçu de paiement par e-mail via Stripe",
     "CHECK_WITH_STAFF": "Demandez au personnel",
     "REPEAT_ITEM": "Vérifier et recommander",
     "EXTRAS": "À découvrir aussi",

@@ -292,6 +292,7 @@ async function main() {
       '.cart-item-comment-field textarea.cart-comment-input',
       itemComment
     );
+    await page.click('.review-basket');
     await page.waitForSelector('#cart-order-notes', { timeout: 5000 });
     await setTextareaValue(page, '#cart-order-notes', orderNotes);
     await sleep(300);
