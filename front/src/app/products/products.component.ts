@@ -14,6 +14,7 @@ import { MAX_IMAGE_UPLOAD_BYTES, MAX_IMAGE_UPLOAD_MB } from '../shared/image-upl
 import { CategoriesComponent } from './categories.component';
 import { PricingHelperComponent } from './pricing-helper.component';
 import { ProductBulkImportComponent } from './product-bulk-import.component';
+import { ProductPhotosComponent } from './product-photos.component';
 
 @Component({
   selector: 'app-products',
@@ -26,6 +27,7 @@ import { ProductBulkImportComponent } from './product-bulk-import.component';
     CategoriesComponent,
     PricingHelperComponent,
     ProductBulkImportComponent,
+    ProductPhotosComponent,
   ],
   template: `
     <app-sidebar>
@@ -33,6 +35,9 @@ import { ProductBulkImportComponent } from './product-bulk-import.component';
            <h1>{{ 'PRODUCTS.TITLE' | translate }}</h1>
            @if (activeTab() === 'products' && !showAddForm() && !editingProduct() && canEditProducts()) {
              <div class="page-header-actions">
+             <button type="button" class="btn btn-secondary bulk-photos" (click)="photosOpen.set(true)">
+               {{ 'MENU.PHOTO_BATCH' | translate }}
+             </button>
              <button type="button" class="btn btn-secondary" (click)="openBulkImport()">
                {{ 'PRODUCTS.BULK_IMPORT' | translate }}
              </button>
@@ -52,6 +57,9 @@ import { ProductBulkImportComponent } from './product-bulk-import.component';
          </div>
 
         <!-- Main Tab Navigation (Button Style like Settings) -->
+        @if (photosOpen() && canEditProducts()) {
+          <app-product-photos [products]="products()" (done)="photosOpen.set(false); loadProducts()" />
+        }
         <div class="main-tabs-container">
           <div class="main-tabs">
             <button 
@@ -789,6 +797,7 @@ export class ProductsComponent implements OnInit {
   questionsLoading = signal(false);
   questionEditorMode = signal<null | 'new' | number>(null);
   questionSaving = signal(false);
+  photosOpen = signal(false);
   copyMessage = signal('');
   private tenantProducts = computed(() => {
     const tenant = this.editingProduct()?.tenant_id;

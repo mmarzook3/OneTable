@@ -729,6 +729,10 @@
     "GO_DASHBOARD": "स्टाफ डैशबोर्ड खोलें"
   },
   "MENU": {
+    "PHOTO_BATCH": "एक साथ फ़ोटो",
+    "PHOTO_HINT": "फ़ाइल को उत्पाद का नाम दें। मौजूदा फ़ोटो सुरक्षित हैं।",
+    "PHOTO_LIMIT": "30 फ़ाइलें तक",
+    "PHOTO_INVALID": "JPEG, PNG या WebP अधिकतम 5 MB",
     "EMAIL_RECEIPT": "Stripe के ज़रिए भुगतान की रसीद ईमेल करें",
     "CHECK_WITH_STAFF": "स्टाफ़ से पूछें",
     "REPEAT_ITEM": "देखें और फिर से ऑर्डर करें",

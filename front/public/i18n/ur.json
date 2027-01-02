@@ -604,6 +604,10 @@
     "LOGOUT": "لاگ آؤٹ"
   },
   "MENU": {
+    "PHOTO_BATCH": "متعدد تصاویر",
+    "PHOTO_HINT": "فائل کو پروڈکٹ کا نام دیں۔ موجودہ تصاویر محفوظ ہیں۔",
+    "PHOTO_LIMIT": "زیادہ سے زیادہ 30 فائلیں",
+    "PHOTO_INVALID": "JPEG، PNG یا WebP زیادہ سے زیادہ 5 MB",
     "EMAIL_RECEIPT": "Stripe کے ذریعے ادائیگی کی رسید ای میل کریں",
     "CHECK_WITH_STAFF": "عملے سے پوچھیں",
     "REPEAT_ITEM": "دیکھیں اور دوبارہ آرڈر کریں",

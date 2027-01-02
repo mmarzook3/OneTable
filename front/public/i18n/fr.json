@@ -604,6 +604,10 @@
     "LOGOUT": "Se déconnecter"
   },
   "MENU": {
+    "PHOTO_BATCH": "Photos en lot",
+    "PHOTO_HINT": "Utilisez les noms des produits. Les photos existantes sont conservées.",
+    "PHOTO_LIMIT": "30 fichiers maximum",
+    "PHOTO_INVALID": "JPEG, PNG ou WebP de 5 Mo maximum",
     "EMAIL_RECEIPT": "Recevoir un reçu de paiement par e-mail via Stripe",
     "CHECK_WITH_STAFF": "Demandez au personnel",
     "REPEAT_ITEM": "Vérifier et recommander",

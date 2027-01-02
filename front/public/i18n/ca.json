@@ -729,6 +729,10 @@
     "GO_DASHBOARD": "Obrir el panell del personal"
   },
   "MENU": {
+    "PHOTO_BATCH": "Fotos en lot",
+    "PHOTO_HINT": "Usa noms de producte. Es conserven les fotos existents.",
+    "PHOTO_LIMIT": "Fins a 30 fitxers",
+    "PHOTO_INVALID": "JPEG, PNG o WebP fins a 5 MB",
     "EMAIL_RECEIPT": "Envia’m el rebut per correu electrònic mitjançant Stripe",
     "CHECK_WITH_STAFF": "Consulta el personal",
     "REPEAT_ITEM": "Revisa i torna a demanar",
