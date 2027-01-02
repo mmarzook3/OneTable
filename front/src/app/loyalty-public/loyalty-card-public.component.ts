@@ -1,13 +1,14 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
-import { ApiService } from '../services/api.service';
+import { ApiService, LoyaltyProgram } from '../services/api.service';
+import { RewardProgressComponent } from './reward-progress.component';
 import { LanguagePickerComponent } from '../shared/language-picker.component';
 
 @Component({
   selector: 'app-loyalty-card-public',
   standalone: true,
-  imports: [TranslateModule, LanguagePickerComponent],
+  imports: [TranslateModule, LanguagePickerComponent, RewardProgressComponent],
   template: `
     <div class="book-page loyalty-card" data-testid="loyalty-card-page">
       <app-language-picker></app-language-picker>
@@ -18,9 +19,10 @@ import { LanguagePickerComponent } from '../shared/language-picker.component';
       } @else {
         <h1>{{ programName() }}</h1>
         <p>{{ displayName() }}</p>
-        <p class="balance">
-          {{ 'LOYALTY_PUBLIC.BALANCE' | translate }}: <strong>{{ balance() }}</strong>
-        </p>
+        @if (program(); as club) {
+          <app-reward-progress [program]="club" [balance]="balance()" [token]="token"
+            [currency]="club.currency_code || 'GBP'" />
+        }
         @if (vipTier()) {
           <p class="tier" data-testid="loyalty-card-vip">
             {{ 'LOYALTY_PUBLIC.VIP_TIER' | translate }}: <strong>{{ vipTier() }}</strong>
@@ -98,6 +100,8 @@ export class LoyaltyCardPublicComponent implements OnInit {
   loading = signal(true);
   error = signal(false);
   programName = signal('');
+  program = signal<LoyaltyProgram | null>(null);
+  token = '';
   displayName = signal('');
   balance = signal(0);
   vipTier = signal<string | null>(null);
@@ -119,6 +123,8 @@ export class LoyaltyCardPublicComponent implements OnInit {
     }
     this.api.getPublicLoyaltyBalance(token).subscribe({
       next: (res) => {
+        this.program.set(res.program);
+        this.token = token;
         this.programName.set(res.program?.program_name || '');
         this.displayName.set(res.membership.display_name);
         this.balance.set(res.membership.balance);

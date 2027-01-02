@@ -2358,6 +2358,7 @@ class OrderItemCreate(SQLModel):
 
 
 class OrderCreate(SQLModel):
+    loyalty_token: str | None = Field(default=None, min_length=16, max_length=64)
     promo_code: str | None = Field(default=None, max_length=32)
     expected_total_cents: int | None = Field(default=None, ge=0)
     scheduled_for: datetime | None = None

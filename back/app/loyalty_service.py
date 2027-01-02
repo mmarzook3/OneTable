@@ -275,8 +275,11 @@ def join_program(
     birthday_month: int | None = None,
     birthday_day: int | None = None,
     referral_code: str | None = None,
-) -> models.LoyaltyMembership:
-    program = get_program(session, tenant_id)
+) -> tuple[models.LoyaltyMembership, bool]:
+    # Serialize duplicate joins before checking either contact method.
+    program = session.exec(select(models.LoyaltyProgram).where(
+        models.LoyaltyProgram.tenant_id == tenant_id
+    ).with_for_update()).first()
     if not program or not program.enabled:
         raise HTTPException(status_code=404, detail="Loyalty program is not enabled")
     name = (display_name or "").strip()
@@ -297,16 +300,7 @@ def join_program(
             )
         ).first()
         if existing:
-            if bday and (
-                getattr(existing, "birthday_month", None) is None
-                or getattr(existing, "birthday_day", None) is None
-            ):
-                existing.birthday_month, existing.birthday_day = bday
-                existing.updated_at = _now()
-                session.add(existing)
-                session.flush()
-            # Returning member: do not award referral again.
-            return existing
+            return existing, False
     if phone:
         existing = session.exec(
             select(models.LoyaltyMembership).where(
@@ -315,15 +309,7 @@ def join_program(
             )
         ).first()
         if existing:
-            if bday and (
-                getattr(existing, "birthday_month", None) is None
-                or getattr(existing, "birthday_day", None) is None
-            ):
-                existing.birthday_month, existing.birthday_day = bday
-                existing.updated_at = _now()
-                session.add(existing)
-                session.flush()
-            return existing
+            return existing, False
 
     if referrer and (
         (email and referrer.email and email.lower() == (referrer.email or "").lower())
@@ -362,7 +348,20 @@ def join_program(
         session.add(membership)
         session.flush()
 
-    return membership
+    return membership, True
+
+
+def guest_member(session: Session, tenant_id: int, token: str) -> models.LoyaltyMembership:
+    program = get_program(session, tenant_id)
+    if program and program.enabled:
+        member = session.exec(select(models.LoyaltyMembership).where(
+            models.LoyaltyMembership.member_token == token,
+            models.LoyaltyMembership.tenant_id == tenant_id,
+            models.LoyaltyMembership.program_id == program.id,
+        )).first()
+        if member:
+            return member
+    raise HTTPException(404, "Membership not found")
 
 
 def _is_birthday_today(membership: models.LoyaltyMembership, when: datetime) -> bool:
@@ -448,7 +447,8 @@ def award_on_order_paid(session: Session, order: models.Order) -> models.Loyalty
     if not program or not program.enabled:
         return None
 
-    membership = session.get(models.LoyaltyMembership, order.loyalty_membership_id)
+    membership = session.get(models.LoyaltyMembership, order.loyalty_membership_id,
+                             with_for_update=True, populate_existing=True)
     if not membership or membership.tenant_id != order.tenant_id:
         return None
 
@@ -512,6 +512,10 @@ def redeem_on_order(
     created_by_user_id: int | None = None,
 ) -> dict:
     """Redeem one reward on an unpaid order. Sets loyalty_discount_cents (order-level via #322 helper)."""
+    session.refresh(order, with_for_update=True)
+    session.refresh(membership, with_for_update=True)
+    if order.deleted_at or order.status == models.OrderStatus.cancelled:
+        raise HTTPException(409, "Order is not active")
     if order.tenant_id != membership.tenant_id:
         raise HTTPException(status_code=404, detail="Membership not found")
     from . import guest_payment_service

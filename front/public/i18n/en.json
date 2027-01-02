@@ -990,6 +990,11 @@
     "GO_DASHBOARD": "Open staff dashboard"
   },
   "MENU": {
+    "CLUB_LINK": "Earn rewards with your private card code (optional)",
+    "CLUB_EXISTING": "Use your saved card link or ask staff for help.",
+    "CLUB_REWARD": "Reward",
+    "CLUB_READY": "Reward ready. Ask staff to redeem before payment.",
+    "CLUB_SECRET": "Show private card code",
     "SAVINGS": "You save",
     "PROMO_RETRY": "Check the code and basket, or clear the code and confirm again.",
     "SCHEDULE_RESTORED": "Original order restored. Check its time before paying.",

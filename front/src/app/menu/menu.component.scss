@@ -1740,7 +1740,7 @@ $cart-collapsed-height: 72px;
   small { display: block; color: var(--ordering-muted); }
 }
 .receipt-choice input[type=checkbox] { width: 20px; height: 20px; flex: none; }
-#promo-code { flex: 1; min-width: 0; margin: 0; }
+#promo-code, #member-code { flex: 1; min-width: 0; margin: 0; }
 .offer-banner {
   display: flex;
   align-items: baseline;

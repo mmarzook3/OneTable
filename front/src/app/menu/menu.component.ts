@@ -7,6 +7,8 @@ import { Subscription, timeout } from 'rxjs';
 import { ApiService, GuestBanner, GuestQuote, Product, ProductQuestion, OrderItemCreate, OrderHistoryItem, TableCartResponse } from '../services/api.service';
 import { AudioService } from '../services/audio.service';
 import { GuestNavigationComponent } from './guest-navigation.component';
+import { RewardProgressComponent } from '../loyalty-public/reward-progress.component';
+import type { GuestReward } from '../services/api.service';
 import { servingGroups, servingLabel } from './servings';
 import { menuBrand } from '../shared/menu-brand';
 import { environment } from '../../environments/environment';
@@ -56,7 +58,7 @@ type MenuQuickFilter = 'all' | 'offers' | 'vegetarian' | 'vegan' | 'gluten_free'
 @Component({
   selector: 'app-menu',
   standalone: true,
-  imports: [CommonModule, FormsModule, FocusFirstInputDirective, LanguagePickerComponent, TranslateModule, SlicePipe, GuestNavigationComponent],
+  imports: [CommonModule, FormsModule, FocusFirstInputDirective, LanguagePickerComponent, TranslateModule, SlicePipe, GuestNavigationComponent, RewardProgressComponent],
   templateUrl: './menu.component.html',
   styleUrl: './menu.component.scss'
 })
@@ -225,6 +227,41 @@ export class MenuComponent implements OnInit, OnDestroy {
   trackingStale = signal(false);
   orderHistory = signal<OrderHistoryItem[]>([]);
   loyaltyUrl = signal('');
+  memberCode = '';
+  reward = signal<GuestReward | null>(null);
+  memberError = signal(false);
+  checkingCard = signal(false);
+  private cardLookup = 0;
+  clearMember(value = '') {
+    this.cardLookup++;
+    this.memberCode = value;
+    this.reward.set(null);
+    this.memberError.set(false);
+    this.checkingCard.set(false);
+  }
+  checkMember() {
+    if (this.checkingCard() || this.submitting() || !this.loyaltyUrl()) return;
+    const code = this.memberCode.trim();
+    if (!/^[A-Za-z0-9_-]{16,64}$/.test(code)) {
+      this.memberError.set(true);
+      return;
+    }
+    const request = ++this.cardLookup;
+    this.checkingCard.set(true);
+    this.api.checkGuestCard(this.tableToken, code).pipe(timeout(10000)).subscribe({
+      next: reward => {
+        if (request !== this.cardLookup || this.destroyed) return;
+        this.reward.set(reward);
+        this.memberError.set(false);
+        this.checkingCard.set(false);
+      },
+      error: () => {
+        if (request !== this.cardLookup || this.destroyed) return;
+        this.checkingCard.set(false);
+        this.memberError.set(true);
+      }
+    });
+  }
   repeatProducts = computed(() => {
     const matches = new Map<number, Product | null>();
     if (!this.trackingStale() && this.orderingAllowed()) {
@@ -309,6 +346,7 @@ export class MenuComponent implements OnInit, OnDestroy {
     if (this.submitting()) return;
     this.tableConfirmed.set(false);
     this.checkoutOpen.set(open);
+    if (!open) this.clearMember();
     this.invalidateQuote();
     if (open) this.reviewOffer();
     content.scrollTop = 0;
@@ -316,6 +354,7 @@ export class MenuComponent implements OnInit, OnDestroy {
   }
 
   private resetGuestPayment() {
+    this.clearMember();
     this.invalidateQuote();
     this.promoCode = '';
     this.banners.set([]);
@@ -610,6 +649,7 @@ export class MenuComponent implements OnInit, OnDestroy {
         this.orderingPointAssignmentVersion.set(data.ordering_point_assignment_version ?? null);
         this.tenantId = data.tenant_id;
         this.loyaltyUrl.set(data.loyalty_available ? '/loyalty/' + data.tenant_id : '');
+        if (!data.loyalty_available) this.clearMember();
 
         const categories = new Set<string>();
         productsWithSource.forEach((product: Product) => {
@@ -1623,6 +1663,8 @@ export class MenuComponent implements OnInit, OnDestroy {
   private async doSubmitOrder() {
     if (this.submitting() || this.smsInvalid()) return;
     if (this.promotionCheckout() && !this.quote()) return;
+    if (this.memberCode && !this.reward()) return;
+    const member = this.reward() ? this.memberCode.trim() : undefined;
     const offered = this.quote();
     const code = this.promoCode.trim();
     const myLines = this.cart().filter(item => this.isMyCartItem(item));
@@ -1679,11 +1721,13 @@ export class MenuComponent implements OnInit, OnDestroy {
       ordering_point_assignment_version: this.orderingPointAssignmentVersion(),
       location_confirmed: this.automaticMode() ? this.tableConfirmed() : true,
       scheduled_for: this.scheduledFor() || undefined,
+      loyalty_token: member,
       ...(offered ? { expected_total_cents: offered.total_cents, promo_code: code || undefined } : {}),
     }).subscribe({
       next: (response: any) => {
         if (!current()) return;
         const orderId = response.order_id;
+        this.clearMember();
         this.invalidateQuote();
         this.promoCode = '';
         this.resetSms();

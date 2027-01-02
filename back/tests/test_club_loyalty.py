@@ -130,6 +130,20 @@ class TestClubLoyalty(PgClientTestCase):
         bal = self.client.get(f"/public/loyalty/members/{token}")
         self.assertEqual(bal.status_code, 200)
         self.assertEqual(bal.json()["membership"]["balance"], 0)
+        self.assertNotIn("email", bal.json()["membership"])
+        self.assertNotIn("phone", bal.json()["membership"])
+        self.assertIn("no-store", bal.headers["cache-control"])
+        foreign = models.LoyaltyProgram(tenant_id=self.other.id, enabled=True)
+        self.session.add(foreign)
+        self.session.commit()
+        self.session.add(models.LoyaltyMembership(
+            tenant_id=self.other.id, program_id=foreign.id, member_token="other-tenant-private-card",
+            display_name="Foreign", referral_code="ForeignTest",
+        ))
+        self.session.commit()
+        wrong = self.client.post(f"/menu/{self.table.token}/loyalty-card",
+            json={"member_token":"other-tenant-private-card"})
+        self.assertEqual(wrong.status_code, 404)
         self.assertEqual(bal.json()["program"]["program_name"], "Cafe Club")
 
     def test_earn_once_on_mark_paid(self):
@@ -238,6 +252,11 @@ class TestClubLoyalty(PgClientTestCase):
         self.assertEqual(redeem.status_code, 200, redeem.text)
         self.assertEqual(redeem.json()["discount_cents"], 350)
         self.assertEqual(redeem.json()["balance"], 0)
+        replay = self.client.post(
+            f"/orders/{order.id}/loyalty/redeem", json={"member_token": token},
+            headers=_bearer_headers(self.waiter),
+        )
+        self.assertEqual(replay.status_code, 400)
 
         self.session.refresh(order)
         self.assertEqual(order.loyalty_discount_cents, 350)
@@ -464,6 +483,8 @@ class TestClubLoyalty(PgClientTestCase):
             },
         )
         self.assertEqual(self_ref.status_code, 200, self_ref.text)
+        self.assertEqual(set(self_ref.json()["membership"]), {"id"})
+        self.assertTrue(self_ref.json()["already_joined"])
         self.assertEqual(self_ref.json()["membership"]["id"], ref_id)
 
         # Same phone as referrer → existing member returned (no new award)
@@ -483,6 +504,7 @@ class TestClubLoyalty(PgClientTestCase):
             },
         )
         self.assertEqual(self_via_phone.status_code, 200)
+        self.assertNotIn("member_token", self_via_phone.json()["membership"])
         self.assertEqual(
             self_via_phone.json()["membership"]["id"], ref_phone.json()["membership"]["id"]
         )

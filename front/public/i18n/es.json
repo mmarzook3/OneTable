@@ -604,6 +604,11 @@
     "LOGOUT": "Cerrar sesión"
   },
   "MENU": {
+    "CLUB_LINK": "Acumula puntos con tu código privado (opcional)",
+    "CLUB_EXISTING": "Usa el enlace guardado o pide ayuda al personal.",
+    "CLUB_REWARD": "Recompensa",
+    "CLUB_READY": "Premio disponible. Pide al personal que lo canjee antes de pagar.",
+    "CLUB_SECRET": "Ver código privado",
     "SAVINGS": "Ahorras",
     "PROMO_RETRY": "Comprueba el código y la cesta o borra el código y confirma de nuevo.",
     "SCHEDULE_RESTORED": "Pedido original recuperado. Revisa la hora antes de pagar.",

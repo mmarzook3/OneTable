@@ -604,6 +604,11 @@
     "LOGOUT": "Se déconnecter"
   },
   "MENU": {
+    "CLUB_LINK": "Cumulez avec votre code privé (facultatif)",
+    "CLUB_EXISTING": "Utilisez le lien enregistré ou demandez au personnel.",
+    "CLUB_REWARD": "Récompense",
+    "CLUB_READY": "Récompense disponible. Demandez au personnel avant de payer.",
+    "CLUB_SECRET": "Afficher le code privé",
     "SAVINGS": "Économie",
     "PROMO_RETRY": "Vérifiez le code et le panier ou effacez le code et confirmez à nouveau.",
     "SCHEDULE_RESTORED": "Commande récupérée. Vérifiez l’heure avant de payer.",

@@ -188,6 +188,40 @@ class TestScanakiMvp(PgClientTestCase):
         ).hexdigest()
         return payload, f"t={timestamp},v1={signature}"
 
+    def test_automatic_paid_loyalty_is_scoped_and_earned_once(self):
+        program = models.LoyaltyProgram(tenant_id=self.tenant.id, enabled=True,
+            mode="stamps", earn_units_per_order=1, redemption_threshold=5)
+        self.session.add(program)
+        self.session.commit()
+        join = self.client.post(f"/public/tenants/{self.tenant.id}/loyalty/join",
+            json={"display_name":"Test member","phone":"+447700900123"})
+        self.assertEqual(join.status_code, 200)
+        token = join.json()["membership"]["member_token"]
+        url = f"/menu/{self.table.token}"
+        lookup = self.client.post(url+"/loyalty-card", json={"member_token":token})
+        self.assertEqual(lookup.status_code, 200)
+        self.assertEqual(lookup.json()["balance"], 0)
+        self.assertNotIn("member_token",lookup.json())
+        data = dict(items=[dict(product_id=self.product.id, source="product", quantity=1)],
+                    session_id="browser-session-1234", idempotency_key="loyalty-test-0001",
+                    location_confirmed=True, loyalty_token=token)
+        self.assertEqual(self.client.post(url+"/order",json={**data,"loyalty_token":"x"*32}).status_code,404)
+        created = self.client.post(url+"/order", json=data)
+        self.assertEqual(created.status_code,200)
+        oid = created.json()["order_id"]
+        self.assertNotIn(token,created.text)
+        self._start_payment(oid)
+        payload, signature = self._signed_webhook(self._webhook_event("payment_intent.succeeded",oid))
+        for _ in range(2):
+            paid = self.client.post(f"/payments/stripe/webhook/{self.tenant.id}",content=payload,
+                                    headers={"Stripe-Signature":signature})
+            self.assertEqual(paid.status_code,200)
+        self.assertEqual(self.client.post(url+"/loyalty-card",json={"member_token":token}).json()["balance"],1)
+        program.enabled = False
+        self.session.add(program)
+        self.session.commit()
+        self.assertEqual(self.client.post(url+"/loyalty-card",json={"member_token":token}).status_code,404)
+
     def test_scheduled_checkout_needs_both_payment_and_release_time(self):
         self.tenant.scheduled_ordering_enabled = True
         self.tenant.ordering_service_hours = {

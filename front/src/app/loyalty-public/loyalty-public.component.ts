@@ -7,13 +7,14 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { merge } from 'rxjs';
 import { ApiService, LoyaltyProgramPublic } from '../services/api.service';
 import { LanguagePickerComponent } from '../shared/language-picker.component';
+import { RewardProgressComponent } from './reward-progress.component';
 import { LegalLinksComponent } from '../shared/legal-links.component';
 import { contactEmailValid, contactPhoneValid } from '../shared/contact-validators';
 
 @Component({
   selector: 'app-loyalty-public',
   standalone: true,
-  imports: [FormsModule, TranslateModule, LanguagePickerComponent, LegalLinksComponent],
+  imports: [FormsModule, TranslateModule, LanguagePickerComponent, LegalLinksComponent, RewardProgressComponent],
   templateUrl: './loyalty-public.component.html',
   styleUrls: ['../book/book.component.scss', './loyalty-public.component.scss'],
 })
@@ -117,6 +118,10 @@ export class LoyaltyPublicComponent implements OnInit {
       .subscribe({
         next: (res) => {
           this.submitting.set(false);
+          if (!res.ok || !res.membership.member_token) {
+            this.submitError.set(this.translate.instant('MENU.CLUB_EXISTING'));
+            return;
+          }
           this.submitted.set(true);
           const token = res.membership.member_token ?? null;
           this.memberToken.set(token);
