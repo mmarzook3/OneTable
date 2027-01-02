@@ -3128,10 +3128,11 @@ export class ApiService {
     return this.http.delete<{ status: string; count: number }>(`${this.apiUrl}/products/all`);
   }
 
-  uploadProductImage(productId: number, file: File): Observable<Product> {
+  uploadProductImage(productId: number, file: File, onlyMissing = false): Observable<Product> {
     const formData = new FormData();
     formData.append('file', file);
-    return this.http.post<Product>(`${this.apiUrl}/products/${productId}/image`, formData);
+    return this.http.post<Product>(`${this.apiUrl}/products/${productId}/image`, formData,
+      { params: onlyMissing ? { only_missing: true } : {} });
   }
 
   getProductBulkImportVisionStatus(): Observable<{ configured: boolean }> {

@@ -6310,17 +6310,20 @@ async def upload_product_image(
     file: Annotated[UploadFile, File()],
     current_user: Annotated[models.User, Depends(require_permission(Permission.PRODUCT_WRITE))],
     session: Session = Depends(get_session),
+    only_missing: bool = False,
 ) -> JSONResponse:
     """Upload an image for a product. Validates file type and size."""
     product = session.exec(
         select(models.Product).where(
             models.Product.id == product_id,
             models.Product.tenant_id == current_user.tenant_id,
-        )
+        ).with_for_update()
     ).first()
 
     if not product:
         raise HTTPException(status_code=404, detail="Product not found")
+    if only_missing and product.image_filename:
+        raise HTTPException(409, "Product already has a photo")
 
     # Read file and check size (before content-type sniff; GitHub #40)
     contents = await file.read()
@@ -6337,6 +6340,17 @@ async def upload_product_image(
             detail=f"Invalid file type. Allowed: {', '.join(sorted(ALLOWED_IMAGE_TYPES))}",
         )
 
+    try:
+        with Image.open(BytesIO(contents)) as photo:
+            if photo.format not in {"JPEG", "PNG", "WEBP", "AVIF"} or photo.width * photo.height > 40_000_000:
+                raise ValueError("Unsupported photo")
+            photo.verify()
+        with Image.open(BytesIO(contents)) as photo:
+            photo.load()
+            content_type = "image/" + photo.format.lower()
+    except (OSError, ValueError, SyntaxError, Image.DecompressionBombError) as exc:
+        raise HTTPException(400, "Invalid product photo") from exc
+
     # Optimize image locally
     contents = optimize_image(contents, content_type)
 
@@ -6344,24 +6358,31 @@ async def upload_product_image(
     tenant_dir = UPLOADS_DIR / str(current_user.tenant_id) / "products"
     tenant_dir.mkdir(parents=True, exist_ok=True)
 
-    # Delete old image if exists (tenant path or catalog providers/... path)
-    _delete_product_image_on_disk(product.image_filename, current_user.tenant_id)
+    old_filename = product.image_filename
 
     # Generate unique filename
-    ext = Path(file.filename or "image.jpg").suffix.lower()
-    if ext not in [".jpg", ".jpeg", ".png", ".webp", ".avif"]:
-        ext = ".jpg"
+    ext = ".jpg" if content_type == "image/jpeg" else "." + content_type.split("/")[1]
     new_filename = f"{uuid4()}{ext}"
 
     # Save file
     file_path = tenant_dir / new_filename
-    file_path.write_bytes(contents)
-
-    # Update product
-    product.image_filename = new_filename
-    session.add(product)
-    session.commit()
+    try:
+        file_path.write_bytes(contents)
+        product.image_filename = new_filename
+        session.add(product)
+        session.commit()
+    except Exception:
+        session.rollback()
+        file_path.unlink(missing_ok=True)
+        raise
     session.refresh(product)
+    if old_filename and not old_filename.startswith("providers/"):
+        questions = session.exec(select(models.ProductQuestion).where(
+            models.ProductQuestion.tenant_id == current_user.tenant_id
+        )).all()
+        if not any(isinstance(q.options, dict) and old_filename in (q.options.get("image_filenames") or [])
+                   for q in questions):
+            _delete_product_image_on_disk(old_filename, current_user.tenant_id)
 
     # Get file size for response
     image_size = get_file_size(file_path)

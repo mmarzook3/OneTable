@@ -990,6 +990,10 @@
     "GO_DASHBOARD": "Open staff dashboard"
   },
   "MENU": {
+    "PHOTO_BATCH": "Bulk photos",
+    "PHOTO_HINT": "Match filenames to product names. Existing photos are protected.",
+    "PHOTO_LIMIT": "Choose up to 30 files",
+    "PHOTO_INVALID": "Use JPEG, PNG or WebP up to 5 MB",
     "EMAIL_RECEIPT": "Email me a payment receipt via Stripe",
     "CHECK_WITH_STAFF": "Check with staff",
     "REPEAT_ITEM": "Review & order again",

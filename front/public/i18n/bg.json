@@ -604,6 +604,10 @@
     "LOGOUT": "Изход"
   },
   "MENU": {
+    "PHOTO_BATCH": "Групови снимки",
+    "PHOTO_HINT": "Използвайте имената на продуктите. Старите снимки се запазват.",
+    "PHOTO_LIMIT": "До 30 файла",
+    "PHOTO_INVALID": "JPEG, PNG или WebP до 5 MB",
     "EMAIL_RECEIPT": "Изпратете ми разписка по имейл чрез Stripe",
     "CHECK_WITH_STAFF": "Попитайте персонала",
     "REPEAT_ITEM": "Провери и поръчай отново",

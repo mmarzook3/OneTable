@@ -604,6 +604,10 @@
     "LOGOUT": "Abmelden"
   },
   "MENU": {
+    "PHOTO_BATCH": "Mehrere Fotos",
+    "PHOTO_HINT": "Dateinamen wie Produktnamen wählen. Vorhandene Fotos bleiben erhalten.",
+    "PHOTO_LIMIT": "Bis zu 30 Dateien",
+    "PHOTO_INVALID": "JPEG, PNG oder WebP bis 5 MB",
     "EMAIL_RECEIPT": "Zahlungsbeleg per E-Mail über Stripe senden",
     "CHECK_WITH_STAFF": "Beim Personal nachfragen",
     "REPEAT_ITEM": "Prüfen und erneut bestellen",
