@@ -2445,6 +2445,14 @@ $cart-collapsed-height: 72px;
   margin: 0 0 var(--space-4);
 }
 
+.modifier-sheet {
+  max-height: 90dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  .modal-actions { position: sticky; bottom: 0; background: var(--color-surface); padding-block: .65rem; }
+  .cart-item-controls { justify-content: space-between; }
+}
+
 .customization-question {
   margin-bottom: var(--space-4);
 
@@ -2464,7 +2472,13 @@ $cart-collapsed-height: 72px;
 
   .question-check-row {
     display: flex;
-    align-items: flex-start;
+    align-items: center;
+    min-height: 44px;
+    padding-inline: .5rem;
+    border: 1px solid var(--ordering-border);
+    border-radius: 12px;
+    b { margin-inline-start: auto; }
+    &:has(:checked) { border-color: var(--color-primary); }
     gap: var(--space-2);
     font-size: 0.9375rem;
     cursor: pointer;

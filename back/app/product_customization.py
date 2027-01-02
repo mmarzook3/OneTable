@@ -35,16 +35,61 @@ def choice_options_allowed_list(options: dict | list | None) -> list[str]:
     return []
 
 
+MAX_CENTS = 2_147_483_647
+
+
+def validate_choice_options(options: dict | list | None) -> dict | list:
+    data = options if isinstance(options, dict) else {"choices": options}
+    if data.keys() - {"choices", "multi", "prices_cents", "image_filenames", "min_choices", "max_choices"}:
+        raise HTTPException(422, "Unknown choice option")
+    raw = data.get("choices")
+    if not isinstance(raw, list) or not raw or any(
+        not isinstance(x, str) or not x.strip() for x in raw
+    ):
+        raise HTTPException(422, "Choices must be non-empty strings")
+    choices = [x.strip() for x in raw]
+    if len(set(choices)) != len(choices):
+        raise HTTPException(422, "Choices must be unique")
+    if isinstance(options, list):
+        return choices
+
+    multi = data.get("multi", False)
+    if not isinstance(multi, bool):
+        raise HTTPException(422, "multi must be boolean")
+    limit = len(choices) if multi else 1
+    low = data.get("min_choices", 0)
+    high = data.get("max_choices", limit)
+    if type(low) is not int or type(high) is not int or not (0 <= low <= high <= limit and high > 0):
+        raise HTTPException(422, "Invalid choice limits")
+    for key in ("prices_cents", "image_filenames"):
+        if key in data and (not isinstance(data[key], list) or len(data[key]) != len(choices)):
+            raise HTTPException(422, f"{key} must have one entry per choice")
+    prices = data.get("prices_cents", [])
+    if any(type(p) is not int or not 0 <= p <= MAX_CENTS for p in prices):
+        raise HTTPException(422, "Choice prices must be non-negative integer cents")
+    if sum(sorted(prices, reverse=True)[:high]) > MAX_CENTS:
+        raise HTTPException(422, "Choice prices exceed the supported amount")
+    for name in data.get("image_filenames", []):
+        if not isinstance(name, str) or (name and (
+            name.startswith(".") or not name.isascii()
+            or not all(c.isalnum() or c in "._-" for c in name)
+            or not name.lower().endswith((".jpg", ".jpeg", ".png", ".webp", ".avif"))
+        )):
+            raise HTTPException(422, "Invalid product image filename")
+    return {**data, "choices": choices, "multi": multi}
+
+
 def validate_and_normalize_customization_answers(
     session: Session,
     tenant_id: int,
-    product_id: int,
+    product_id: int | None,
     raw_answers: dict[str, Any] | None,
-) -> tuple[dict[str, Any] | None, str | None]:
-    """
-    Validate answers against ProductQuestion rows; return normalized JSON and a snapshot summary.
-    Raises HTTPException(422) on invalid input.
-    """
+) -> tuple[dict[str, Any] | None, str | None, int]:
+    """Return canonical answers, kitchen summary and full-price extras per unit."""
+    if product_id is None:
+        if raw_answers:
+            raise HTTPException(422, "This product has no customization questions")
+        return None, None, 0
     questions = session.exec(
         select(models.ProductQuestion).where(
             models.ProductQuestion.tenant_id == tenant_id,
@@ -52,29 +97,9 @@ def validate_and_normalize_customization_answers(
         ).order_by(models.ProductQuestion.sort_order, models.ProductQuestion.id)
     ).all()
 
-    if not questions:
-        if raw_answers and len(raw_answers) > 0:
-            raise HTTPException(
-                status_code=422,
-                detail="This product has no customization questions",
-            )
-        return None, None
-
-    q_by_id = {q.id: q for q in questions if q.id is not None}
-    if not raw_answers:
-        raw_answers = {}
-
-    # Normalize keys to str
-    answers: dict[str, Any] = {}
-    for k, v in raw_answers.items():
-        answers[str(k)] = v
-
-    unknown: list[str] = []
-    for k in answers:
-        if not k.isdigit():
-            unknown.append(k)
-        elif int(k) not in q_by_id:
-            unknown.append(k)
+    answers = raw_answers or {}
+    unknown = sorted(answers.keys() - {str(q.id) for q in questions})
+    price = 0
     if unknown:
         raise HTTPException(
             status_code=422,
@@ -150,71 +175,52 @@ def validate_and_normalize_customization_answers(
             summary_parts.append(f"{q.label}: {num}")
 
         elif q.type == models.ProductQuestionType.choice:
-            allowed = choice_options_allowed_list(q.options)
-            if not allowed:
-                continue
-            allowed_set = set(allowed)
-            multi = choice_options_is_multi(q.options)
-
+            options = validate_choice_options(q.options)
+            data = options if isinstance(options, dict) else {"choices": options}
+            choices = data["choices"]
+            multi = data.get("multi", False)
+            minimum = max(int(bool(q.required)), data.get("min_choices", 0))
+            maximum = data.get("max_choices", len(choices) if multi else 1)
             if val is None or val == "" or val == []:
-                if q.required:
-                    raise HTTPException(
-                        status_code=422,
-                        detail=f'Missing answer for question "{q.label}"',
-                    )
-                continue
-
-            if multi:
-                if not isinstance(val, list):
-                    raise HTTPException(
-                        status_code=422,
-                        detail=f'Question "{q.label}" expects a list of choices',
-                    )
-                picked = [str(x).strip() for x in val if str(x).strip()]
-                # de-dupe preserving order
-                seen: set[str] = set()
-                unique: list[str] = []
-                for p in picked:
-                    if p not in seen:
-                        seen.add(p)
-                        unique.append(p)
-                bad = [p for p in unique if p not in allowed_set]
-                if bad:
-                    raise HTTPException(
-                        status_code=422,
-                        detail=f'Invalid choice(s) for "{q.label}": {", ".join(bad)}',
-                    )
-                if not unique and q.required:
-                    raise HTTPException(
-                        status_code=422,
-                        detail=f'Missing answer for question "{q.label}"',
-                    )
-                if not unique:
-                    continue
-                unique.sort()
-                normalized[qid] = unique
-                summary_parts.append(f"{q.label}: {', '.join(unique)}")
+                picked = []
+            elif multi and isinstance(val, list):
+                picked = val
+            elif not multi and isinstance(val, str):
+                picked = [val]
             else:
-                if isinstance(val, list):
-                    raise HTTPException(
-                        status_code=422,
-                        detail=f'Question "{q.label}" expects a single choice',
-                    )
-                s = str(val).strip()
-                if s not in allowed_set:
-                    raise HTTPException(
-                        status_code=422,
-                        detail=f'Invalid choice for "{q.label}"',
-                    )
-                normalized[qid] = s
-                summary_parts.append(f"{q.label}: {s}")
+                raise HTTPException(422, f'Invalid answer type for "{q.label}"')
+            if not minimum <= len(picked) <= maximum:
+                raise HTTPException(422, f'Select {minimum} to {maximum} choices for "{q.label}"')
+            if not picked:
+                continue
+            if any(not isinstance(x, str) for x in picked):
+                raise HTTPException(422, f'Invalid choice for "{q.label}"')
+            selected = sorted(x.strip() for x in picked)
+            if len(set(selected)) != len(selected) or not set(selected).issubset(choices):
+                raise HTTPException(422, f'Invalid or duplicate choice for "{q.label}"')
+            if "prices_cents" in data:
+                prices = dict(zip(choices, data["prices_cents"]))
+                price += sum(prices[x] for x in selected)
+                if price > MAX_CENTS:
+                    raise HTTPException(422, "Unit price exceeds the supported amount")
+            normalized[qid] = selected if multi else selected[0]
+            summary_parts.append(f"{q.label}: {', '.join(selected)}")
 
     if not normalized:
-        return None, None
+        return None, None, price
     summary = " · ".join(summary_parts)
     if len(summary) > 1024:
         summary = summary[:1021] + "..."
-    return normalized, summary
+    return normalized, summary, price
+
+
+def add_choice_extras(applied: dict, extras: int) -> None:
+    """Keep the base promotion intact, including the null list price when no promo applies."""
+    if (applied["list_price_cents"] or applied["price_cents"]) + extras > MAX_CENTS:
+        raise HTTPException(422, "Unit price exceeds the supported amount")
+    applied["price_cents"] += extras
+    if applied["list_price_cents"] is not None:
+        applied["list_price_cents"] += extras
 
 
 def customization_dicts_equal(a: dict[str, Any] | None, b: dict[str, Any] | None) -> bool:

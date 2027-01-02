@@ -2332,10 +2332,12 @@ class ShiftWeekCopy(SQLModel):
 
 
 class OrderItemCreate(SQLModel):
+    model_config = {"extra": "forbid"}
+
     product_id: int
-    quantity: int
+    quantity: int = Field(ge=1)
     notes: str | None = None
-    source: str | None = None  # "tenant_product" or "product" to distinguish between TenantProduct and legacy Product
+    source: Literal["tenant_product", "product"] | None = None
     # Values: str | int | list[str] (multi-select choice), etc.
     customization_answers: dict[str, Any] | None = None  # {"question_id": value}
     # Structured remove/add/substitute (validated in API); optional extra on top of product questions

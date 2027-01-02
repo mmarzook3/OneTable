@@ -806,6 +806,24 @@
     "CONFIRM_TABLE": "I confirm I am ordering for {{table}}.",
     "CONFIRM_TABLE_REQUIRED": "Please confirm that you are ordering for {{table}}."
   },
+  "MODIFIER_EDITOR": {
+    "NAME_REQUIRED": "请为每个选项命名。",
+    "OPTION": "选项",
+    "PRICE": "加价",
+    "PHOTO": "商品照片",
+    "NONE": "无照片",
+    "ADD": "添加选项",
+    "REMOVE": "移除选项",
+    "MIN": "最少选择数",
+    "MAX": "最多选择数",
+    "INVALID_PRICE": "请输入非负价格，最多保留两位小数。",
+    "INVALID_LIMITS": "请输入不超过选项总数的整数。最多选择数须至少为 1，且不能小于最少选择数。",
+    "MISSING_PHOTO": "照片不可用。保存或复制前请更换或移除照片。",
+    "COPY_TO": "将选项组复制到",
+    "COPY": "复制选项组",
+    "COPIED": "选项组已复制到 {{name}}。",
+    "FAILED": "无法复制选项组。"
+  },
   "PRODUCTS": {
     "TITLE": "产品",
     "ADD_PRODUCT": "添加产品",

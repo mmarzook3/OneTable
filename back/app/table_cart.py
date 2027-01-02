@@ -96,6 +96,7 @@ def add_item(
         return (
             it.get("session_id") == session_id
             and it.get("product_id") == product_id
+            and it.get("price_cents") == price_cents
             and (it.get("source") or None) == (source or None)
             and (it.get("notes") or "").strip() == note
             and (it.get("customization_answers") or {}) == answers

@@ -47,6 +47,33 @@ class TestPublicSatisfechoDelivery(PgClientTestCase):
         )
         return r.json() if r.status_code == 200 else {"_raw": r}, r.status_code
 
+    def test_delivery_discount_excludes_paid_choices(self):
+        from sqlmodel import select
+
+        question = models.ProductQuestion(
+            tenant_id=self.tenant.id, product_id=self.product.id, label="Side",
+            type=models.ProductQuestionType.choice, required=True,
+            options={"choices": ["Fries"], "multi": False, "prices_cents": [150]},
+        )
+        self.session.add(question)
+        self.session.add(models.PricePromotion(
+            tenant_id=self.tenant.id, category="Main", percent_off=25, name="Lunch",
+        ))
+        self.session.commit()
+        line = {"product_id": self.product.id, "source": "product", "quantity": 2}
+        self.assertEqual(self._create_public(items=[line])[1], 422)
+        line["customization_answers"] = {str(question.id): "Fries"}
+        self.assertEqual(self._create_public(items=[{**line, "price_cents": 0}])[1], 422)
+        body, status = self._create_public(items=[line])
+        self.assertEqual(status, 200, body)
+        self.assertEqual(body["total_cents"], 2100)
+        item = self.session.exec(
+            select(models.OrderItem).where(models.OrderItem.order_id == body["id"])
+        ).one()
+        self.assertEqual(item.customization_answers, line["customization_answers"])
+        self.assertEqual((item.price_cents, item.list_price_cents, item.discount_cents),
+                         (1050, 1350, 300))
+
     def test_public_create_requires_address_and_phone(self) -> None:
         r = self.client.post(
             f"/public/tenants/{self.tenant.id}/satisfecho-delivery",
