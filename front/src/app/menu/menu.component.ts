@@ -2169,7 +2169,8 @@ export class MenuComponent implements OnInit, OnDestroy {
     const token = this.tableToken;
     const session = this.sessionId;
     const intentId = this.paymentIntentId;
-    const current = () => !this.destroyed && orderId === this.currentOrderId && token === this.tableToken && session === this.sessionId;
+    const current = () => !this.destroyed && orderId === this.currentOrderId && token === this.tableToken &&
+      session === this.sessionId && intentId === this.paymentIntentId;
     this.processingPayment.set(true);
     this.cardError.set('');
     const { error, paymentIntent } = await this.stripe.confirmCardPayment(this.clientSecret, {
@@ -2177,12 +2178,13 @@ export class MenuComponent implements OnInit, OnDestroy {
       // Clear any previously supplied address on an opted-out retry.
       receipt_email: receipt,
     }).catch(() => ({error: {message: this.translate.instant('COMMON.API_REQUEST_FAILED')}}));
-    if (!current()) return;
     if (error) {
+      if (!current()) return;
       this.cardError.set(error.message);
       this.processingPayment.set(false);
     } else if (paymentIntent?.status === 'succeeded') {
-      this.clearReceipt();
+      // Settle the captured order even when the guest has changed tables.
+      if (current()) this.clearReceipt();
       this.api.confirmPayment(
         orderId,
         token,
@@ -2203,7 +2205,7 @@ export class MenuComponent implements OnInit, OnDestroy {
           this.cardError.set('Payment confirmed but failed to update order.');
         }
       });
-    } else {
+    } else if (current()) {
       this.processingPayment.set(false);
       this.cardError.set(this.translate.instant('PAYMENTS.PROCESSING'));
       this.loadStoredOrders();
